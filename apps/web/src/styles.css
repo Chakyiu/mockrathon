@@ -670,6 +670,11 @@ textarea {
   flex: none;
 }
 
+.list-close {
+  display: none;
+  flex: none;
+}
+
 .list-body {
   flex: 1;
   min-height: 0;
@@ -1028,6 +1033,11 @@ fieldset.respond.plain {
 
   .list.open {
     background: var(--paper);
+  }
+
+  .list.open .list-close {
+    display: inline-flex;
+    align-items: center;
   }
 
   .app,

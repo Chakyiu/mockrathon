@@ -502,6 +502,9 @@ export function EndpointsPage({
               New
             </button>
           )}
+          <button type="button" className="quiet list-close" onClick={() => setListOpen(false)}>
+            Close
+          </button>
         </div>
         <div className="list-body">
           {search.trim() !== "" && filtered.length === 0 ? (
@@ -961,7 +964,10 @@ export function EndpointsPage({
           if (id === null || id === undefined) {
             return;
           }
-          askLeave(() => go(endpointHref(project.id, id)));
+          askLeave(() => {
+            setListOpen(false);
+            go(endpointHref(project.id, id));
+          });
         }}
       >
         <span className="mono">{row.method}</span>
