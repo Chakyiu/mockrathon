@@ -37,6 +37,7 @@ import {
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { projectAssetDir } from "../runtime.js";
 import { actorOf, visibleProjectIds } from "./access.js";
+import { recordAudit } from "./audit.js";
 
 export function registerProjectRoutes(
   app: FastifyInstance,
@@ -124,6 +125,13 @@ export function registerProjectRoutes(
       if (updated === undefined) {
         return missing(reply);
       }
+      await recordAudit(db, request, {
+        action: input.data.settings !== undefined ? "settings.update" : "project.update",
+        entityType: "project",
+        entityId: updated.id,
+        projectId: updated.id,
+        metadata: { fields: Object.keys(input.data) },
+      });
       return toProject(updated);
     },
   );
@@ -195,6 +203,13 @@ export function registerProjectRoutes(
         db.orm,
         mockRow(project.id, input.data, stored, script, auth, now, folder.id),
       );
+      await recordAudit(db, request, {
+        action: "mock.create",
+        entityType: "mock",
+        entityId: row.id,
+        projectId: project.id,
+        metadata: { name: row.name, method: row.method, path_template: row.path_template },
+      });
       return reply.code(201).send(toMock(row));
     },
   );
@@ -286,6 +301,13 @@ export function registerProjectRoutes(
       if (updated === undefined) {
         return missing(reply);
       }
+      await recordAudit(db, request, {
+        action: "mock.update",
+        entityType: "mock",
+        entityId: updated.id,
+        projectId,
+        metadata: { name: updated.name, method: updated.method, path_template: updated.path_template },
+      });
       return toMock(updated);
     },
   );
@@ -295,13 +317,20 @@ export function registerProjectRoutes(
     async (request, reply) => {
       const projectId = parseUuid(request.params.projectId);
       const mockId = parseUuid(request.params.mockId);
-      if (
-        projectId === undefined ||
-        mockId === undefined ||
-        !(await deleteMock(db.orm, projectId, mockId))
-      ) {
+      if (projectId === undefined || mockId === undefined) {
         return missing(reply);
       }
+      const existing = await getMock(db.orm, projectId, mockId);
+      if (existing === undefined || !(await deleteMock(db.orm, projectId, mockId))) {
+        return missing(reply);
+      }
+      await recordAudit(db, request, {
+        action: "mock.delete",
+        entityType: "mock",
+        entityId: existing.id,
+        projectId,
+        metadata: { name: existing.name, method: existing.method, path_template: existing.path_template },
+      });
       return reply.code(204).send();
     },
   );
@@ -452,7 +481,7 @@ function predicatesJson(
   return JSON.stringify(predicates);
 }
 
-function toProject(row: ProjectsTable) {
+export function toProject(row: ProjectsTable) {
   return {
     id: row.id,
     name: row.name,
@@ -464,7 +493,7 @@ function toProject(row: ProjectsTable) {
   };
 }
 
-function toMock(row: MocksTable) {
+export function toMock(row: MocksTable) {
   return {
     id: row.id,
     project_id: row.project_id,

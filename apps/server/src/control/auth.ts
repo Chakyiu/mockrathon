@@ -24,6 +24,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { signJwt, unixNow } from "../ingress/jwt.js";
 import { sha256Hex } from "../ingress/secrets.js";
+import { recordAudit } from "./audit.js";
 import { findProject, invalid, missing, readJson } from "./resources.js";
 
 export function registerAuthRoutes(app: FastifyInstance, db: AppDatabase): void {
@@ -73,6 +74,13 @@ export function registerAuthRoutes(app: FastifyInstance, db: AppDatabase): void 
           created_at: now,
           updated_at: now,
         });
+        await recordAudit(db, request, {
+          action: "auth_profile.create",
+          entityType: "auth_profile",
+          entityId: row.id,
+          projectId: project.id,
+          metadata: { name: row.name, kind: row.kind },
+        });
         return reply.code(201).send(toProfile(row));
       } catch (error) {
         if (isUnique(error)) {
@@ -116,6 +124,13 @@ export function registerAuthRoutes(app: FastifyInstance, db: AppDatabase): void 
       if (updated === undefined) {
         return missing(reply);
       }
+      await recordAudit(db, request, {
+        action: "auth_profile.update",
+        entityType: "auth_profile",
+        entityId: updated.id,
+        projectId: project.id,
+        metadata: { name: updated.name, kind: updated.kind },
+      });
       return toProfile(updated);
     },
   );
@@ -124,12 +139,24 @@ export function registerAuthRoutes(app: FastifyInstance, db: AppDatabase): void 
     "/api/projects/:projectId/auth-profiles/:profileId",
     async (request, reply) => {
       const project = await findProject(db, request.params.projectId);
+      const existing =
+        project === undefined
+          ? undefined
+          : await getAuthProfile(db.orm, project.id, request.params.profileId);
       if (
         project === undefined ||
-        !(await deleteAuthProfile(db.orm, project.id, request.params.profileId))
+        existing === undefined ||
+        !(await deleteAuthProfile(db.orm, project.id, existing.id))
       ) {
         return missing(reply);
       }
+      await recordAudit(db, request, {
+        action: "auth_profile.delete",
+        entityType: "auth_profile",
+        entityId: existing.id,
+        projectId: project.id,
+        metadata: { name: existing.name, kind: existing.kind },
+      });
       return reply.code(204).send();
     },
   );
@@ -201,6 +228,13 @@ export function registerAuthRoutes(app: FastifyInstance, db: AppDatabase): void 
           redirect_uris_json: JSON.stringify(input.data.redirect_uris),
           created_at: now,
         });
+        await recordAudit(db, request, {
+          action: "oauth_client.create",
+          entityType: "oauth_client",
+          entityId: row.id,
+          projectId: project.id,
+          metadata: { client_id: row.client_id },
+        });
         return reply.code(201).send({ ...toClient(row), client_secret: secret });
       } catch (error) {
         if (isUnique(error)) {
@@ -215,12 +249,24 @@ export function registerAuthRoutes(app: FastifyInstance, db: AppDatabase): void 
     "/api/projects/:projectId/oauth-clients/:clientId",
     async (request, reply) => {
       const project = await findProject(db, request.params.projectId);
+      const existing =
+        project === undefined
+          ? undefined
+          : (await listOauthClients(db.orm, project.id)).find((client) => client.id === request.params.clientId);
       if (
         project === undefined ||
-        !(await deleteOauthClient(db.orm, project.id, request.params.clientId))
+        existing === undefined ||
+        !(await deleteOauthClient(db.orm, project.id, existing.id))
       ) {
         return missing(reply);
       }
+      await recordAudit(db, request, {
+        action: "oauth_client.delete",
+        entityType: "oauth_client",
+        entityId: existing.id,
+        projectId: project.id,
+        metadata: { client_id: existing.client_id },
+      });
       return reply.code(204).send();
     },
   );

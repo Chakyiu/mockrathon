@@ -10,6 +10,8 @@ import {
   type Role,
 } from "../api";
 import { Dialog } from "../dialog";
+import { AuditPage } from "./audit";
+import { OverviewPage } from "./overview";
 
 const NAV = [
   ["overview", "Overview"],
@@ -38,6 +40,7 @@ export function AdminPortal({
   onProjects: (projects: Project[]) => void;
   onSignOut: () => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const current = NAV.some(([id]) => id === section) ? section : "overview";
   const home = projects[0] ? `/w/${projects[0].id}/endpoints` : "/";
   return (
@@ -63,9 +66,12 @@ export function AdminPortal({
             </button>
           </div>
         </details>
+        <button type="button" className="menu-button" onClick={() => setMenuOpen((open) => !open)}>
+          Menu
+        </button>
       </header>
       <div className="body">
-        <nav className="nav" aria-label="Admin">
+        <nav className={menuOpen ? "nav open" : "nav"} aria-label="Admin">
           {NAV.map(([id, label]) => (
             <a
               key={id}
@@ -73,6 +79,7 @@ export function AdminPortal({
               aria-current={current === id ? "page" : undefined}
               onClick={(event) => {
                 event.preventDefault();
+                setMenuOpen(false);
                 go(`/admin/${id}`);
               }}
             >
@@ -92,15 +99,16 @@ export function AdminPortal({
           ) : current === "settings" ? (
             <SettingsPage me={me} />
           ) : current === "audit" ? (
-            <LaterPage
-              title="Audit log"
-              body="The audit log is not available yet. Invites, saves to system settings, and key changes will be recorded here. Caller traffic stays in the workspace inspector."
+            <AuditPage
+              me={me}
+              projects={
+                me.is_system_admin
+                  ? projects
+                  : projects.filter((project) => canManage(me, project.id))
+              }
             />
           ) : (
-            <LaterPage
-              title="Overview"
-              body="Usage figures are not in this version yet. Requests today stay in each workspace inspector."
-            />
+            <OverviewPage me={me} />
           )}
         </main>
       </div>
@@ -474,6 +482,19 @@ function WorkspacesPage({
                 </td>
                 <td>{role ? roleLabel(role) : me.is_system_admin ? "System admin" : ""}</td>
                 <td>
+                  {canManage(me, project.id) && (
+                    <button
+                      type="button"
+                      className="quiet"
+                      onClick={() => {
+                        void api.downloadExport(project.id, project.slug).catch((error: unknown) => {
+                          setIssue(messageOf(error));
+                        });
+                      }}
+                    >
+                      Export
+                    </button>
+                  )}
                   {canDelete && (
                     <button type="button" className="text danger" onClick={() => void remove(project)}>
                       Delete
@@ -804,15 +825,6 @@ function NumberField({
       />
       <span className="help">{help}</span>
     </label>
-  );
-}
-
-function LaterPage({ title, body }: { title: string; body: string }) {
-  return (
-    <section className="page narrow">
-      <h1>{title}</h1>
-      <p>{body}</p>
-    </section>
   );
 }
 

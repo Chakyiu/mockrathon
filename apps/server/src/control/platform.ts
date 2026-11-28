@@ -29,6 +29,7 @@ import {
 import { parseUuid } from "@mockrathon/shared";
 import type { FastifyInstance } from "fastify";
 import { actorOf, forbid, isRole, roleOn, type Role } from "./access.js";
+import { recordAudit } from "./audit.js";
 import {
   clearSessionCookie,
   hashPassword,
@@ -190,6 +191,12 @@ export function registerPlatformRoutes(app: FastifyInstance, db: AppDatabase): v
       created_at: now,
       updated_at: now,
     });
+    await recordAudit(db, request, {
+      action: "user.create",
+      entityType: "user",
+      entityId: user.id,
+      metadata: { email: user.email, display_name: user.display_name },
+    });
     return reply.code(201).send(toUser(user));
   });
 
@@ -234,6 +241,25 @@ export function registerPlatformRoutes(app: FastifyInstance, db: AppDatabase): v
       }
     }
     const updated = await updateUser(db.orm, target.id, patch);
+    const metadata: Record<string, unknown> = {};
+    if (body.displayName !== undefined) {
+      metadata.display_name = body.displayName;
+    }
+    if (body.password !== undefined) {
+      metadata.password_changed = true;
+    }
+    if (body.disabled !== undefined) {
+      metadata.disabled = body.disabled;
+    }
+    if (body.systemAdmin !== undefined) {
+      metadata.is_system_admin = body.systemAdmin;
+    }
+    await recordAudit(db, request, {
+      action: "user.update",
+      entityType: "user",
+      entityId: target.id,
+      metadata,
+    });
     return toUser(updated ?? target);
   });
 
@@ -293,6 +319,13 @@ export function registerPlatformRoutes(app: FastifyInstance, db: AppDatabase): v
         role: body.role,
         created_at: Date.now(),
       });
+      await recordAudit(db, request, {
+        action: "member.create",
+        entityType: "member",
+        entityId: user.id,
+        projectId,
+        metadata: { email: user.email, role: row.role },
+      });
       return reply.code(201).send({ user_id: user.id, email: user.email, role: row.role });
     },
   );
@@ -323,6 +356,13 @@ export function registerPlatformRoutes(app: FastifyInstance, db: AppDatabase): v
         return invalid(reply, "this project needs an owner");
       }
       await updateMemberRole(db.orm, projectId, userId, body.role);
+      await recordAudit(db, request, {
+        action: "member.update",
+        entityType: "member",
+        entityId: userId,
+        projectId,
+        metadata: { role: body.role },
+      });
       return { user_id: userId, role: body.role };
     },
   );
@@ -348,6 +388,13 @@ export function registerPlatformRoutes(app: FastifyInstance, db: AppDatabase): v
         return invalid(reply, "this project needs an owner");
       }
       await deleteMember(db.orm, projectId, userId);
+      await recordAudit(db, request, {
+        action: "member.delete",
+        entityType: "member",
+        entityId: userId,
+        projectId,
+        metadata: { role: current.role },
+      });
       return reply.code(204).send();
     },
   );
@@ -392,6 +439,13 @@ export function registerPlatformRoutes(app: FastifyInstance, db: AppDatabase): v
         last_used_at: null,
         revoked_at: null,
       });
+      await recordAudit(db, request, {
+        action: "api_key.create",
+        entityType: "api_key",
+        entityId: row.id,
+        projectId,
+        metadata: { name: row.name, key_prefix: row.key_prefix, scope: body.allProjects ? "all" : "project" },
+      });
       return reply.code(201).send({ ...toApiKey(row), key: minted.secret });
     },
   );
@@ -415,6 +469,13 @@ export function registerPlatformRoutes(app: FastifyInstance, db: AppDatabase): v
         return missing(reply);
       }
       await revokeApiKey(db.orm, key.id, Date.now());
+      await recordAudit(db, request, {
+        action: "api_key.revoke",
+        entityType: "api_key",
+        entityId: key.id,
+        projectId,
+        metadata: { name: key.name, key_prefix: key.key_prefix },
+      });
       return reply.code(204).send();
     },
   );
@@ -430,6 +491,11 @@ export function registerPlatformRoutes(app: FastifyInstance, db: AppDatabase): v
     if (!saved.ok) {
       return invalid(reply, saved.message);
     }
+    await recordAudit(db, request, {
+      action: "settings.update",
+      entityType: "settings",
+      metadata: { fields: Object.keys(body.data) },
+    });
     return saved.settings;
   });
 }

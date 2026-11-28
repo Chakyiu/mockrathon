@@ -10,6 +10,7 @@
     "@mockrathon/db": "workspace:*",
     "@mockrathon/shared": "workspace:*",
     "fastify": "5.12.8",
-    "isolated-vm": "6.2.0"
+    "isolated-vm": "6.2.0",
+    "yaml": "2.8.2"
   }
 }
