@@ -5,7 +5,9 @@ import Fastify from "fastify";
 import { resolveRuntime, type RuntimeOptions } from "../runtime.js";
 import { registerAuthRoutes } from "./auth.js";
 import { registerAssetRoutes } from "./assets.js";
+import { registerFolderRoutes } from "./folders.js";
 import { registerProjectRoutes } from "./resources.js";
+import { registerWeb } from "./web.js";
 
 export function createControl(db: AppDatabase, loggerOrOptions: boolean | RuntimeOptions = false) {
   const { logger, dataDir } = resolveRuntime(loggerOrOptions);
@@ -21,8 +23,20 @@ export function createControl(db: AppDatabase, loggerOrOptions: boolean | Runtim
     await db.ping();
     return { status: "ok" };
   });
+  app.get("/api/runtime", async () => ({
+    ingress_origin: ingressOrigin(),
+  }));
   registerProjectRoutes(app, db, dataDir);
   registerAuthRoutes(app, db);
   registerAssetRoutes(app, db, dataDir);
+  registerFolderRoutes(app, db);
+  registerWeb(app);
   return app;
+}
+
+function ingressOrigin(): string {
+  const raw = process.env.MOCKRATHON_INGRESS_PORT;
+  const port = raw === undefined || raw === "" ? 8080 : Number(raw);
+  const safe = Number.isInteger(port) && port >= 1 && port <= 65535 ? port : 8080;
+  return `http://127.0.0.1:${safe}`;
 }

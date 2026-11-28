@@ -5,6 +5,7 @@ import {
   deleteProject,
   getAsset,
   getAuthProfile,
+  getFolder,
   getMock,
   getProject,
   getProjectBySlug,
@@ -157,6 +158,10 @@ export function registerProjectRoutes(
       if (stored.asset_id !== null && (await getAsset(db.orm, project.id, stored.asset_id)) === undefined) {
         return invalid(reply, "asset not found");
       }
+      const folder = await requireFolder(db, project.id, input.data.folder_id ?? null);
+      if (!folder.ok) {
+        return invalid(reply, folder.message);
+      }
       const auth = await assignAuth(db, project.id, undefined, input.data, undefined);
       if (!auth.ok) {
         return invalid(reply, auth.message);
@@ -164,7 +169,7 @@ export function registerProjectRoutes(
       const now = Date.now();
       const row = await insertMock(
         db.orm,
-        mockRow(project.id, input.data, stored, script, auth, now),
+        mockRow(project.id, input.data, stored, script, auth, now, folder.id),
       );
       return reply.code(201).send(toMock(row));
     },
@@ -246,6 +251,13 @@ export function registerProjectRoutes(
         patch.auth_mode = auth.auth_mode;
         patch.auth_profile_id = auth.auth_profile_id;
       }
+      if (input.data.folder_id !== undefined) {
+        const folder = await requireFolder(db, projectId, input.data.folder_id);
+        if (!folder.ok) {
+          return invalid(reply, folder.message);
+        }
+        patch.folder_id = folder.id;
+      }
       const updated = await updateMock(db.orm, projectId, mockId, patch);
       if (updated === undefined) {
         return missing(reply);
@@ -316,11 +328,12 @@ function mockRow(
   script: { response_mode: "static" | "script"; script_source: string | null },
   auth: { auth_mode: "inherit" | "profile"; auth_profile_id: string | null },
   now: number,
+  folderId: string | null,
 ): MocksTable {
   return {
     id: randomUUID(),
     project_id: projectId,
-    folder_id: null,
+    folder_id: folderId,
     name: input.name,
     enabled: input.enabled ? 1 : 0,
     method: input.method,
@@ -432,6 +445,7 @@ function toMock(row: MocksTable) {
     id: row.id,
     project_id: row.project_id,
     name: row.name,
+    folder_id: row.folder_id,
     enabled: row.enabled === 1,
     method: row.method,
     path_template: row.path_template,
@@ -522,6 +536,21 @@ async function findMock(
     return undefined;
   }
   return getMock(db.orm, project, mock);
+}
+
+async function requireFolder(
+  db: AppDatabase,
+  projectId: string,
+  folderId: string | null,
+): Promise<{ ok: true; id: string | null } | { ok: false; message: string }> {
+  if (folderId === null) {
+    return { ok: true, id: null };
+  }
+  const folder = await getFolder(db.orm, projectId, folderId);
+  if (folder === undefined) {
+    return { ok: false, message: "folder not found" };
+  }
+  return { ok: true, id: folder.id };
 }
 
 async function slugTaken(db: AppDatabase, slug: string, id: string): Promise<boolean> {

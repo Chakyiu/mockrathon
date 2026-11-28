@@ -48,7 +48,8 @@ export function createIngress(db: AppDatabase, loggerOrOptions: boolean | Runtim
     handler: (request, reply) => handle(db, dataDir, sandbox, request, reply),
   });
   app.setNotFoundHandler((request, reply) => handle(db, dataDir, sandbox, request, reply));
-  app.setErrorHandler((error: unknown, _request, reply) => {
+  app.setErrorHandler((error: unknown, request, reply) => {
+    cors(request, reply);
     const code =
       typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
     if (code === "FST_ERR_CTP_BODY_TOO_LARGE") {
@@ -66,6 +67,14 @@ async function handle(
   request: FastifyRequest,
   reply: FastifyReply,
 ) {
+  // The builder's try-it call runs in the browser on the control origin.
+  cors(request, reply);
+  if (
+    request.method === "OPTIONS" &&
+    request.headers["access-control-request-method"] !== undefined
+  ) {
+    return reply.code(204).send();
+  }
   const target = parseIngressPath(request.url);
   if (target === null) {
     return unmatched(reply);
@@ -263,6 +272,20 @@ function missingAsset(reply: FastifyReply, mockId: string) {
     .header("X-Mockrathon-Matched", "yes")
     .header("X-Mockrathon-Mock-Id", mockId)
     .send({ error: "asset_missing" });
+}
+
+function cors(request: FastifyRequest, reply: FastifyReply): void {
+  const requested = request.headers["access-control-request-headers"];
+  reply.header("Access-Control-Allow-Origin", "*");
+  reply.header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS");
+  reply.header(
+    "Access-Control-Allow-Headers",
+    typeof requested === "string" && requested.length > 0 ? requested : "*",
+  );
+  reply.header(
+    "Access-Control-Expose-Headers",
+    "X-Mockrathon-Matched, X-Mockrathon-Mock-Id, X-Mockrathon-Script-Error",
+  );
 }
 
 function defaultContentType(kind: string): string | undefined {

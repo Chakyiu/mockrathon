@@ -9,6 +9,16 @@ export interface AssetsTable {
   created_at: number;
 }
 
+export interface FoldersTable {
+  id: string;
+  project_id: string;
+  parent_id: string | null;
+  name: string;
+  position: number;
+  created_at: number;
+  updated_at: number;
+}
+
 export interface ProjectsTable {
   id: string;
   name: string;
@@ -80,6 +90,7 @@ export interface MocksTable {
 export interface Schema {
   assets: AssetsTable;
   auth_profiles: AuthProfilesTable;
+  folders: FoldersTable;
   mocks: MocksTable;
   oauth_clients: OauthClientsTable;
   oauth_codes: OauthCodesTable;

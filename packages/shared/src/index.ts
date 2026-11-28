@@ -169,8 +169,21 @@ const mockBodyFields = {
   match_body: matchBodySchema.nullable().optional(),
 };
 
+export const folderCreateSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  parent_id: z.uuid().nullable().optional(),
+  position: z.number().int().min(-1_000_000).max(1_000_000).optional(),
+});
+
+export const folderPatchSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200).optional(),
+  parent_id: z.uuid().nullable().optional(),
+  position: z.number().int().min(-1_000_000).max(1_000_000).optional(),
+});
+
 export const mockCreateSchema = z.strictObject({
   name: z.string().trim().min(1).max(200),
+  folder_id: z.uuid().nullable().optional(),
   method: methodSchema,
   path_template: z.string().refine(isPathTemplate, "invalid path_template"),
   priority: z.number().int().min(-1_000_000).max(1_000_000).default(0),
@@ -191,6 +204,7 @@ export const mockCreateSchema = z.strictObject({
 
 export const mockPatchSchema = z.strictObject({
   name: z.string().trim().min(1).max(200).optional(),
+  folder_id: z.uuid().nullable().optional(),
   method: methodSchema.optional(),
   path_template: z.string().refine(isPathTemplate, "invalid path_template").optional(),
   priority: z.number().int().min(-1_000_000).max(1_000_000).optional(),
@@ -216,6 +230,8 @@ export function parseUuid(value: string): string | undefined {
 
 export type ProjectCreate = z.infer<typeof projectCreateSchema>;
 export type ProjectPatch = z.infer<typeof projectPatchSchema>;
+export type FolderCreate = z.infer<typeof folderCreateSchema>;
+export type FolderPatch = z.infer<typeof folderPatchSchema>;
 export {
   AUTH_KINDS,
   authProfileCreateSchema,

@@ -6,3 +6,7 @@ data/
 *.db-wal
 *.db-shm
 .env
+test-results/
+playwright-report/
+blob-report/
+apps/web/e2e/pixel.png

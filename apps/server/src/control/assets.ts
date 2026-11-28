@@ -2,7 +2,15 @@ import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getAsset, getProject, insertAsset, type AppDatabase } from "@mockrathon/db";
+import {
+  deleteAsset,
+  getAsset,
+  getProject,
+  insertAsset,
+  listAssets,
+  listAssetUsers,
+  type AppDatabase,
+} from "@mockrathon/db";
 import { DEFAULT_MAX_ASSET_BYTES, parseUuid } from "@mockrathon/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { assetFile } from "../runtime.js";
@@ -12,6 +20,18 @@ export function registerAssetRoutes(
   db: AppDatabase,
   dataDir: string,
 ): void {
+  app.get<{ Params: { projectId: string } }>(
+    "/api/projects/:projectId/assets",
+    async (request, reply) => {
+      const projectId = parseUuid(request.params.projectId);
+      if (projectId === undefined || (await getProject(db.orm, projectId)) === undefined) {
+        return missing(reply);
+      }
+      const rows = await listAssets(db.orm, projectId);
+      return rows.map(toAsset);
+    },
+  );
+
   app.post<{ Params: { projectId: string } }>(
     "/api/projects/:projectId/assets",
     async (request, reply) => {
@@ -87,6 +107,31 @@ export function registerAssetRoutes(
     }
     return toAsset(asset);
   });
+
+  app.delete<{ Params: { projectId: string; assetId: string } }>(
+    "/api/projects/:projectId/assets/:assetId",
+    async (request, reply) => {
+      const projectId = parseUuid(request.params.projectId);
+      const assetId = parseUuid(request.params.assetId);
+      if (projectId === undefined || assetId === undefined) {
+        return missing(reply);
+      }
+      const asset = await getAsset(db.orm, projectId, assetId);
+      if (asset === undefined) {
+        return missing(reply);
+      }
+      const users = await listAssetUsers(db.orm, projectId, assetId);
+      if (users.length > 0) {
+        const routes = users.map((user) => `${user.method} ${user.path_template}`).join(", ");
+        return reply.code(409).send({ error: "asset_in_use", message: `Used by ${routes}.` });
+      }
+      if (!(await deleteAsset(db.orm, projectId, assetId))) {
+        return missing(reply);
+      }
+      await rm(assetFile(dataDir, projectId, assetId), { force: true }).catch(() => undefined);
+      return reply.code(204).send();
+    },
+  );
 }
 
 function toAsset(row: {
