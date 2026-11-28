@@ -1,5 +1,5 @@
 import path from "node:path";
-import { openDatabase } from "@mockrathon/db";
+import { openDatabase, pruneRequestLogs } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
 import { createIngress } from "./ingress/app.js";
 
@@ -23,6 +23,12 @@ try {
   db.close();
   throw error;
 }
+
+const pruneTimer = setInterval(() => {
+  void pruneRequestLogs(db.orm).catch(reportPrune);
+}, 60 * 60 * 1000);
+pruneTimer.unref();
+void pruneRequestLogs(db.orm).catch(reportPrune);
 
 process.once("SIGTERM", () => {
   void shutdown();
@@ -53,7 +59,12 @@ function listenPort(name: string, fallback: number): number {
   return value;
 }
 
+function reportPrune(error: unknown): void {
+  console.error("request log prune failed", error);
+}
+
 async function shutdown(): Promise<void> {
+  clearInterval(pruneTimer);
   await ingress.close();
   await control.close();
   db.close();

@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim
 
 # better-sqlite3 and isolated-vm have no prebuild for this Node ABI, so the image compiles them.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 make g++ \
+  && apt-get install -y --no-install-recommends python3 make g++ curl \
   && rm -rf /var/lib/apt/lists/*
 
 RUN npm install -g pnpm@10.34.9

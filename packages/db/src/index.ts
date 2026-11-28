@@ -13,8 +13,18 @@ export type {
   OauthClientsTable,
   OauthCodesTable,
   ProjectsTable,
+  RequestLogsTable,
   Schema,
+  SettingsTable,
 } from "./schema.js";
+export {
+  appendRequestLog,
+  listRequestLogs,
+  pruneRequestLogs,
+  REQUEST_LOG_PREVIEW_CHARS,
+  REQUEST_LOG_RETENTION_DAYS,
+  requestLogPreviewChars,
+} from "./request-logs.js";
 export {
   deleteAuthProfile,
   deleteOauthClient,

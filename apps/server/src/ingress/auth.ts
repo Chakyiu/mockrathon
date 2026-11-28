@@ -15,9 +15,16 @@ import { signatureHex } from "./signature.js";
 const BASIC = 'Basic realm="Mockrathon"';
 const BEARER = "Bearer";
 
+type SecretNames = { secretHeaders?: string[]; secretQuery?: string[] };
+
 export type AuthDecision =
-  | { ok: true }
-  | { ok: false; status: number; error: "unauthorized" | "forbidden"; challenge?: string };
+  | ({ ok: true } & SecretNames)
+  | ({
+      ok: false;
+      status: number;
+      error: "unauthorized" | "forbidden";
+      challenge?: string;
+    } & SecretNames);
 
 type Statuses = { unauthorized_status?: number; forbidden_status?: number };
 
@@ -45,7 +52,20 @@ export async function checkMockAuth(
   if (!parsed.ok) {
     return { ok: false, status: 401, error: "unauthorized" };
   }
-  return evaluate(db, projectId, parsed, request, body);
+  return attachSecrets(await evaluate(db, projectId, parsed, request, body), parsed);
+}
+
+function attachSecrets(
+  decision: AuthDecision,
+  parsed: Exclude<ParsedAuth, { ok: false }>,
+): AuthDecision {
+  if (parsed.kind !== "api_key") {
+    return decision;
+  }
+  if (parsed.config.in === "header") {
+    return { ...decision, secretHeaders: [parsed.config.name] };
+  }
+  return { ...decision, secretQuery: [parsed.config.name] };
 }
 
 async function resolveProfile(

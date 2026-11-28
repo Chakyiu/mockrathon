@@ -19,7 +19,7 @@ The app listens on two ports, published on loopback:
 
 SQLite is the file `/data/mockrathon.db` on the `mockrathon-data` volume. A mock with `"response_mode": "script"` runs `function handle(request)` in a child process. The default limit is 250 ms and 16 MB; project settings `script_timeout_ms` and `script_memory_mb` can raise that up to 2000 ms and 64 MB. A timeout, thrown error, or memory abort is HTTP 500 `{"error":"script_failed"}` with `X-Mockrathon-Script-Error: 1`, and the process keeps serving.
 
-The Mock Builder is served on the control port: open `http://127.0.0.1:8088`. Admin, the inspector log, and OpenAPI import are later milestones.
+The Mock Builder is served on the control port: open `http://127.0.0.1:8088`. Each ingress call is stored on that project. `GET /api/projects/:projectId/request-logs` lists them newest first (`limit`, `cursor`), and `GET /ws/projects/:projectId/traffic` tails new calls. Stored headers omit `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, and `X-Api-Key`, plus the project's configured API-key header or query name. Logs older than 14 days are deleted hourly; a project's `request_log_retention_days` setting overrides that. Admin and OpenAPI import are later milestones.
 
 ## Builder
 
