@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { isPathTemplate } from "@mockrathon/shared";
 import { ApiError, api, type Project } from "../api";
 import { Dialog } from "../dialog";
@@ -447,6 +447,9 @@ export function EndpointsPage({
   }
 
   const selected = selectedCase();
+  const caseIndex = draft?.cases.findIndex((item) => item.key === selected?.key) ?? -1;
+  const lastCase = (draft?.cases.length ?? 1) - 1;
+  const showCopper = dirty || saving || banner !== "";
   const routeId = endpointId ?? "new";
   const defaultProfile = profiles.find((profile) => profile.mock_id === null);
 
@@ -461,7 +464,14 @@ export function EndpointsPage({
     );
   }
   if (groups === null) {
-    return <p className="loading">Loading {project.name}…</p>;
+    return (
+      <div className="work">
+        <aside className="list" aria-label="Endpoints" />
+        <section className="editor">
+          <p className="loading">Loading {project.name}…</p>
+        </section>
+      </div>
+    );
   }
 
   const rows = rowsFor(groups, draft, endpointId);
@@ -472,74 +482,93 @@ export function EndpointsPage({
 
   return (
     <div className="work">
-      <aside className={listOpen ? "list open" : "list"}>
+      <aside className={listOpen ? "list open" : "list"} aria-label="Endpoints">
         <div className="list-head">
           <label className="grow">
             <span className="sr">Search endpoints</span>
             <input
               ref={searchRef}
+              aria-label="Search endpoints"
               value={search}
               placeholder="Search method or path"
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
           {!readOnly && !showEmpty(groups, endpointId) && (
-            <button type="button" className="primary" onClick={openCreate}>
-              New endpoint
-            </button>
-          )}
-          {!readOnly && (
-            <button type="button" className="quiet" onClick={() => setFolderDialog({ id: null, name: "" })}>
-              New folder
+            <button type="button" className="quiet list-new" aria-label="New endpoint" onClick={openCreate}>
+              New
             </button>
           )}
         </div>
-        {search.trim() !== "" && filtered.length === 0 ? (
-          <p className="help">No endpoint matches that search.</p>
-        ) : (
-          <>
-            {folders.map((folder, index) => (
-              <section key={folder.id}>
-                <header className="folder">
-                  <span>{folder.name}</span>
-                  <button type="button" className="quiet" onClick={() => void moveFolder(index, -1)}>
-                    Up
-                  </button>
-                  <button type="button" className="quiet" onClick={() => void moveFolder(index, 1)}>
-                    Down
-                  </button>
-                  <button type="button" className="quiet" onClick={() => setFolderDialog({ id: folder.id, name: folder.name })}>
-                    Rename
-                  </button>
-                  <button
-                    type="button"
-                    className="text danger"
-                    onClick={() =>
-                      setConfirm({
-                        title: `Delete ${folder.name}?`,
-                        body: "Endpoints in it become ungrouped.",
-                        confirm: "Delete",
-                        run: () => void removeFolder(folder.id),
-                      })
-                    }
-                  >
-                    Delete
-                  </button>
-                </header>
-                {filtered
-                  .filter((row) => row.folderId === folder.id)
-                  .map((row) => renderRow(row))}
-              </section>
-            ))}
-            {filtered.some((row) => row.folderId === null || !folders.some((folder) => folder.id === row.folderId)) && (
-              <section>
-                <header className="folder">Ungrouped</header>
-                {filtered
-                  .filter((row) => row.folderId === null || !folders.some((folder) => folder.id === row.folderId))
-                  .map((row) => renderRow(row))}
-              </section>
-            )}
-          </>
+        <div className="list-body">
+          {search.trim() !== "" && filtered.length === 0 ? (
+            <p className="help">No endpoint matches that search.</p>
+          ) : (
+            <>
+              {folders.map((folder, index) => (
+                <section key={folder.id}>
+                  <header className="folder">
+                    <span>{folder.name}</span>
+                    {!readOnly && (
+                      <details className="more" onKeyDown={closeDetails}>
+                        <summary>
+                          Actions<span className="sr"> for {folder.name}</span>
+                        </summary>
+                        <div className="menu">
+                          <button type="button" onClick={(event) => { shutDetails(event); void moveFolder(index, -1); }}>
+                            Move up
+                          </button>
+                          <button type="button" onClick={(event) => { shutDetails(event); void moveFolder(index, 1); }}>
+                            Move down
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              shutDetails(event);
+                              setFolderDialog({ id: folder.id, name: folder.name });
+                            }}
+                          >
+                            Rename
+                          </button>
+                          <button
+                            type="button"
+                            className="text danger"
+                            onClick={(event) => {
+                              shutDetails(event);
+                              setConfirm({
+                                title: `Delete ${folder.name}?`,
+                                body: "Endpoints in it become ungrouped.",
+                                confirm: "Delete",
+                                run: () => void removeFolder(folder.id),
+                              });
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </details>
+                    )}
+                  </header>
+                  {filtered
+                    .filter((row) => row.folderId === folder.id)
+                    .map((row) => renderRow(row))}
+                </section>
+              ))}
+              {filtered.some((row) => row.folderId === null || !folders.some((folder) => folder.id === row.folderId)) && (
+                <section>
+                  <header className="folder">Ungrouped</header>
+                  {filtered
+                    .filter((row) => row.folderId === null || !folders.some((folder) => folder.id === row.folderId))
+                    .map((row) => renderRow(row))}
+                </section>
+              )}
+            </>
+          )}
+        </div>
+        {!readOnly && (
+          <button type="button" className="new-folder" onClick={() => setFolderDialog({ id: null, name: "" })}>
+            New folder
+          </button>
         )}
       </aside>
       <section className="editor">
@@ -565,9 +594,6 @@ export function EndpointsPage({
             {banner !== "" && (
               <div className="banner" role="alert">
                 <p>Could not save. {banner} Your changes are still on this page.</p>
-                <button type="button" className="primary" onClick={() => void save()}>
-                  Retry
-                </button>
               </div>
             )}
             <div className="identity">
@@ -584,7 +610,7 @@ export function EndpointsPage({
                   ))}
                 </select>
               </label>
-              <label className="grow" htmlFor="endpoint-path">
+              <label htmlFor="endpoint-path">
                 Path
                 <input
                   id="endpoint-path"
@@ -594,58 +620,77 @@ export function EndpointsPage({
                   onChange={(event) => update({ path: event.target.value.trim() })}
                 />
               </label>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={draft.enabled}
-                aria-label="Enabled"
-                className={draft.enabled ? "switch on" : "switch"}
-                disabled={readOnly}
-                onClick={() => update({ enabled: !draft.enabled })}
-              >
-                {draft.enabled ? "On" : "Off"}
-              </button>
-              {!readOnly && <details className="more">
-                <summary>More</summary>
-                <button type="button" onClick={duplicate}>
-                  Duplicate
-                </button>
-                <button type="button" onClick={() => moveCase(-1)} disabled={selected.key === draft.cases.at(-1)?.key}>
-                  Move case up
-                </button>
-                <button type="button" onClick={() => moveCase(1)} disabled={selected.key === draft.cases.at(-1)?.key}>
-                  Move case down
-                </button>
-                <label>
-                  Folder
-                  <select
-                    value={draft.folderId ?? ""}
-                    onChange={(event) => update({ folderId: event.target.value === "" ? null : event.target.value })}
-                  >
-                    <option value="">Ungrouped</option>
-                    {folders.map((folder) => (
-                      <option key={folder.id} value={folder.id}>
-                        {folder.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button type="button" className="text danger" onClick={askDelete}>
-                  Delete endpoint
-                </button>
-              </details>}
-              {!readOnly && (
+              <label htmlFor="endpoint-folder">
+                Folder
+                <select
+                  id="endpoint-folder"
+                  value={draft.folderId ?? ""}
+                  disabled={readOnly}
+                  onChange={(event) => update({ folderId: event.target.value === "" ? null : event.target.value })}
+                >
+                  <option value="">Ungrouped</option>
+                  {folders.map((folder) => (
+                    <option key={folder.id} value={folder.id}>
+                      {folder.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="field">
+                <span>Enabled</span>
                 <button
                   type="button"
-                  className={dirty ? "primary" : "quiet"}
-                  disabled={!dirty || saving}
-                  onClick={() => void save()}
+                  role="switch"
+                  aria-checked={draft.enabled}
+                  aria-label="Enabled"
+                  className={draft.enabled ? "switch on" : "switch"}
+                  disabled={readOnly}
+                  onClick={() => update({ enabled: !draft.enabled })}
                 >
-                  {saving ? "Saving…" : dirty ? "Save" : "Saved"}
+                  {draft.enabled ? "On" : "Off"}
                 </button>
+              </div>
+              {!readOnly && (
+                <details className="more" onKeyDown={closeDetails}>
+                  <summary className="quiet">More</summary>
+                  <div className="menu">
+                    <button type="button" onClick={(event) => { shutDetails(event); duplicate(); }}>
+                      Duplicate
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => { shutDetails(event); moveCase(-1); }}
+                      disabled={caseIndex < 0 || caseIndex === lastCase || caseIndex === 0}
+                    >
+                      Move case up
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => { shutDetails(event); moveCase(1); }}
+                      disabled={caseIndex < 0 || caseIndex >= lastCase - 1}
+                    >
+                      Move case down
+                    </button>
+                    <button type="button" className="text danger" onClick={(event) => { shutDetails(event); askDelete(); }}>
+                      Delete endpoint
+                    </button>
+                  </div>
+                </details>
+              )}
+              {!readOnly && (
+                <div className="save-slot">
+                  <p className={dirty ? "unsaved" : "unsaved is-hidden"}>Unsaved changes</p>
+                  <button
+                    type="button"
+                    className={showCopper ? "save primary" : "save"}
+                    disabled={saving || (!dirty && banner === "")}
+                    onClick={() => void save()}
+                  >
+                    {saving ? "Saving…" : banner !== "" ? "Retry" : dirty ? "Save" : "Saved"}
+                  </button>
+                </div>
               )}
             </div>
-            {dirty && <p className="unsaved">Unsaved changes</p>}
             {issue !== "" && (
               <p id="editor-status" tabIndex={-1} className="issue" role="alert">
                 {issue}
@@ -700,6 +745,7 @@ export function EndpointsPage({
                 <MatchPane
                   draft={draft}
                   item={selected}
+                  readOnly={readOnly}
                   onChange={(patch) => updateCase(selected.key, patch)}
                 />
               )}
@@ -707,7 +753,7 @@ export function EndpointsPage({
                 <RespondPane
                   projectId={project.id}
                   item={selected}
-                  otherwise={selected.key === draft.cases.at(-1)?.key}
+                  readOnly={readOnly}
                   onChange={(patch) => updateCase(selected.key, patch)}
                   onFormat={(format) => changeFormat(selected, format)}
                   onUploaded={(asset) => {
@@ -722,6 +768,8 @@ export function EndpointsPage({
                   draft={draft}
                   item={selected}
                   sample={sample}
+                  readOnly={readOnly}
+                  dirty={dirty}
                   onScript={(script) => updateCase(selected.key, { script })}
                   onSample={setSample}
                   onRun={() => void send()}
@@ -731,6 +779,7 @@ export function EndpointsPage({
               )}
               {tab === "auth" && (
                 <div className="stack">
+                  <fieldset className="plain" disabled={readOnly}>
                   {selected.auth.mode === "inherit" && (
                     <p className="help">
                       {defaultProfile
@@ -754,17 +803,19 @@ export function EndpointsPage({
                     onChange={(auth) => updateCase(selected.key, { auth })}
                   />
                   {selected.auth.mode === "jwt" && selected.auth.profileId && (
-                    <button type="button" className="quiet" onClick={() => void mint(selected.auth.profileId)}>
+                    <button type="button" className="quiet" disabled={readOnly} onClick={() => void mint(selected.auth.profileId)}>
                       Mint sample token
                     </button>
                   )}
                   {minted !== "" && <pre className="mono well-inline">{minted}</pre>}
+                  </fieldset>
                 </div>
               )}
               {tab === "test" && (
                 <TestPane
                   draft={draft}
                   sample={sample}
+                  dirty={dirty}
                   onSample={setSample}
                   onSend={() => void send()}
                   sending={sending}
@@ -1132,16 +1183,18 @@ function typing(target: EventTarget | null): boolean {
 function MatchPane({
   draft,
   item,
+  readOnly = false,
   onChange,
 }: {
   draft: Draft;
   item: CaseDraft;
+  readOnly?: boolean;
   onChange: (patch: Partial<CaseDraft>) => void;
 }) {
   const otherwise = draft.cases.at(-1)?.key === item.key;
   const params = pathParams(draft.path);
   return (
-    <div className="stack">
+    <fieldset className="stack plain" disabled={readOnly}>
       <p className="help">Cases run from left to right. The first match wins. Otherwise runs last.</p>
       {params.length > 0 && (
         <p className="chips">
@@ -1234,7 +1287,7 @@ function MatchPane({
           <p className="help">Add condition: query, header, or one JSON or raw body match.</p>
         </>
       )}
-    </div>
+    </fieldset>
   );
 }
 
@@ -1275,10 +1328,19 @@ function ConditionRow({
   );
 }
 
+const BODY_FORMATS: { value: Format; label: string }[] = [
+  { value: "json", label: "JSON" },
+  { value: "xml", label: "XML" },
+  { value: "text", label: "Text" },
+  { value: "binary", label: "Binary" },
+  { value: "none", label: "None" },
+  { value: "script", label: "Script" },
+];
+
 function RespondPane({
   projectId,
   item,
-  otherwise,
+  readOnly = false,
   onChange,
   onFormat,
   onUploaded,
@@ -1286,7 +1348,7 @@ function RespondPane({
 }: {
   projectId: string;
   item: CaseDraft;
-  otherwise: boolean;
+  readOnly?: boolean;
   onChange: (patch: Partial<CaseDraft>) => void;
   onFormat: (format: Format) => void;
   onUploaded: (asset: AssetRef) => void;
@@ -1300,136 +1362,157 @@ function RespondPane({
       : item.format === "xml"
         ? (xmlIssue(item.bodyText) ?? "Valid XML")
         : "";
+  function chooseFormat(format: Format): void {
+    if (format === "script") {
+      onFocusScript();
+    }
+    onFormat(format);
+  }
+  function onFormatKey(event: ReactKeyboardEvent<HTMLDivElement>): void {
+    const order = BODY_FORMATS.map((entry) => entry.value);
+    const index = order.indexOf(item.format);
+    const nextIndex =
+      event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? (index + 1) % order.length
+        : event.key === "ArrowLeft" || event.key === "ArrowUp"
+          ? (index - 1 + order.length) % order.length
+          : -1;
+    if (nextIndex < 0) {
+      return;
+    }
+    event.preventDefault();
+    const next = order[nextIndex];
+    chooseFormat(next);
+    event.currentTarget.querySelector<HTMLButtonElement>(`[data-format="${next}"]`)?.focus();
+  }
   return (
-    <div className="stack">
-      <div className="split">
-        <label htmlFor="status-code">
-          Status
-          <input
-            id="status-code"
-            className="mono"
-            inputMode="numeric"
-            list="status-presets"
-            value={item.status}
-            onChange={(event) => onChange({ status: Number(event.target.value) })}
-          />
-          <datalist id="status-presets">
-            {[200, 201, 204, 400, 401, 403, 404, 409, 422, 429, 500, 502].map((code) => (
-              <option key={code} value={code} />
-            ))}
-          </datalist>
-        </label>
-        <label htmlFor="delay-ms">
-          Delay
-          <input
-            id="delay-ms"
-            inputMode="numeric"
-            value={item.delay}
-            onChange={(event) => onChange({ delay: Number(event.target.value) })}
-          />
-        </label>
-      </div>
-      <p className="help">Waits before sending. 0 is immediate.</p>
-      <fieldset className="headers">
-        <legend>Headers</legend>
-        {item.responseHeaders.map((header, index) => (
-          <div key={index} className="condition">
+    <fieldset className="respond plain" disabled={readOnly}>
+      <div className="builder">
+        <h2 className="col-label">Response</h2>
+        <div className="pair">
+          <label className="field" htmlFor="status-code">
+            Status
             <input
-              aria-label="Header name"
-              value={header.name}
-              onChange={(event) =>
-                onChange({ responseHeaders: replaceAt(item.responseHeaders, index, { ...header, name: event.target.value }) })
-              }
+              id="status-code"
+              className="mono"
+              inputMode="numeric"
+              list="status-presets"
+              value={item.status}
+              onChange={(event) => onChange({ status: Number(event.target.value) })}
             />
+          </label>
+          <label className="field" htmlFor="delay-ms">
+            Delay
             <input
-              aria-label="Header value"
-              value={header.value}
-              onChange={(event) =>
-                onChange({
-                  responseHeaders: replaceAt(item.responseHeaders, index, { ...header, value: event.target.value }),
-                })
-              }
+              id="delay-ms"
+              inputMode="numeric"
+              value={item.delay}
+              onChange={(event) => onChange({ delay: Number(event.target.value) })}
             />
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => onChange({ responseHeaders: item.responseHeaders.filter((_, row) => row !== index) })}
-            >
-              Remove header
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="quiet"
-          onClick={() => onChange({ responseHeaders: [...item.responseHeaders, { name: "", value: "" }] })}
-        >
-          Add header
-        </button>
-      </fieldset>
-      <label htmlFor="body-format">
-        Body format
-        <select
-          id="body-format"
-          value={item.format}
-          onChange={(event) => {
-            const format = event.target.value as Format;
-            if (format === "script") {
-              onFocusScript();
-            }
-            onFormat(format);
-          }}
-        >
-          <option value="json">JSON</option>
-          <option value="xml">XML</option>
-          <option value="text">Text</option>
-          <option value="binary">Binary</option>
-          <option value="none">None</option>
-          <option value="script">Script</option>
-        </select>
-      </label>
-      {item.format === "script" && (
-        <p>This case returns whatever the script returns. Status, delay, and headers here are the defaults the script may override.</p>
-      )}
-      {item.format === "none" && <p>This case sends no body.</p>}
-      {item.format === "binary" && (
-        <BinaryBody
-          projectId={projectId}
-          item={item}
-          uploading={uploading}
-          uploadError={uploadError}
-          onError={setUploadError}
-          onUploading={setUploading}
-          onUploaded={onUploaded}
-          onRemove={() => onChange({ asset: null })}
-        />
-      )}
-      {(item.format === "json" || item.format === "xml" || item.format === "text") && (
-        <>
-          {item.format === "json" && (
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => {
-                const formatted = formatJson(item.bodyText);
-                if (formatted !== null) {
-                  onChange({ bodyText: formatted });
+            <span className="help">Waits before sending. 0 is immediate.</span>
+          </label>
+        </div>
+        <datalist id="status-presets">
+          {[200, 201, 204, 400, 401, 403, 404, 409, 422, 429, 500, 502].map((code) => (
+            <option key={code} value={code} />
+          ))}
+        </datalist>
+        <fieldset className="headers" role="group">
+          <legend>Headers</legend>
+          {item.responseHeaders.map((header, index) => (
+            <div key={index} className="hrow">
+              <input
+                aria-label="Header name"
+                value={header.name}
+                onChange={(event) =>
+                  onChange({ responseHeaders: replaceAt(item.responseHeaders, index, { ...header, name: event.target.value }) })
                 }
-              }}
+              />
+              <button
+                type="button"
+                aria-label="Remove header"
+                onClick={() => onChange({ responseHeaders: item.responseHeaders.filter((_, row) => row !== index) })}
+              >
+                Remove
+              </button>
+              <input
+                className="mono h-value"
+                aria-label="Header value"
+                value={header.value}
+                onChange={(event) =>
+                  onChange({
+                    responseHeaders: replaceAt(item.responseHeaders, index, { ...header, value: event.target.value }),
+                  })
+                }
+              />
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => onChange({ responseHeaders: [...item.responseHeaders, { name: "", value: "" }] })}
+          >
+            Add header
+          </button>
+        </fieldset>
+      </div>
+      <div className="instrument">
+        <h2 className="col-label" id="body-label">
+          Body
+        </h2>
+        <div className="segments" role="radiogroup" aria-label="Body format" onKeyDown={onFormatKey}>
+          {BODY_FORMATS.map((format) => (
+            <button
+              key={format.value}
+              type="button"
+              role="radio"
+              data-format={format.value}
+              aria-checked={item.format === format.value}
+              tabIndex={item.format === format.value ? 0 : -1}
+              onClick={() => chooseFormat(format.value)}
             >
-              Format
+              {format.label}
             </button>
-          )}
+          ))}
+        </div>
+        {item.format === "script" && (
+          <p>This case returns whatever the script returns. Status, delay, and headers here are the defaults the script may override.</p>
+        )}
+        {item.format === "none" && <p>This case sends no body.</p>}
+        {item.format === "binary" && (
+          <BinaryBody
+            projectId={projectId}
+            item={item}
+            uploading={uploading}
+            uploadError={uploadError}
+            onError={setUploadError}
+            onUploading={setUploading}
+            onUploaded={onUploaded}
+            onRemove={() => onChange({ asset: null })}
+          />
+        )}
+        {(item.format === "json" || item.format === "xml" || item.format === "text") && (
           <WellEditor
-            label={otherwise ? "Response body" : "Response body"}
+            fill
+            readOnly={readOnly}
+            label="Response body"
             language={item.format === "json" ? "json" : item.format === "xml" ? "xml" : "plaintext"}
             value={item.bodyText}
             status={status}
             onChange={(bodyText) => onChange({ bodyText })}
+            onFormat={
+              item.format === "json"
+                ? () => {
+                    const formatted = formatJson(item.bodyText);
+                    if (formatted !== null) {
+                      onChange({ bodyText: formatted });
+                    }
+                  }
+                : undefined
+            }
           />
-        </>
-      )}
-    </div>
+        )}
+      </div>
+    </fieldset>
   );
 }
 
@@ -1533,6 +1616,8 @@ function ScriptPane({
   draft,
   item,
   sample,
+  readOnly = false,
+  dirty,
   onScript,
   onSample,
   onRun,
@@ -1542,6 +1627,8 @@ function ScriptPane({
   draft: Draft;
   item: CaseDraft;
   sample: Sample;
+  readOnly?: boolean;
+  dirty: boolean;
   onScript: (script: string) => void;
   onSample: (sample: Sample) => void;
   onRun: () => void;
@@ -1552,10 +1639,17 @@ function ScriptPane({
     <div className="stack">
       <p className="script-strip mono">JavaScript · 250 ms limit · 16 MB · sample from the Test tab</p>
       <div className="script-layout">
-        <WellEditor label="Script" language="javascript" value={item.script} status="" onChange={onScript} />
+        <WellEditor
+          label="Script"
+          language="javascript"
+          value={item.script}
+          status=""
+          readOnly={readOnly}
+          onChange={onScript}
+        />
         <SampleFields draft={draft} sample={sample} onSample={onSample} />
       </div>
-      <button type="button" className="primary" disabled={running} onClick={onRun}>
+      <button type="button" className={dirty ? "quiet" : "primary"} disabled={running} onClick={onRun}>
         Run with sample
       </button>
       <TryReadout result={result} />
@@ -1566,6 +1660,7 @@ function ScriptPane({
 function TestPane({
   draft,
   sample,
+  dirty,
   onSample,
   onSend,
   sending,
@@ -1573,6 +1668,7 @@ function TestPane({
 }: {
   draft: Draft;
   sample: Sample;
+  dirty: boolean;
   onSample: (sample: Sample) => void;
   onSend: () => void;
   sending: boolean;
@@ -1582,7 +1678,7 @@ function TestPane({
     <div className="stack">
       <SampleFields draft={draft} sample={sample} onSample={onSample} />
       <div className="actions">
-        <button type="button" className="primary" disabled={sending} onClick={onSend}>
+        <button type="button" className={dirty ? "quiet" : "primary"} disabled={sending} onClick={onSend}>
           Send
         </button>
         <span className="meta">Ctrl+Enter</span>
@@ -1660,4 +1756,21 @@ function TryReadout({ result }: { result: TryResult | null }) {
 
 function replaceAt<T>(items: T[], index: number, next: T): T[] {
   return items.map((item, row) => (row === index ? next : item));
+}
+
+function closeDetails(event: ReactKeyboardEvent<HTMLDetailsElement>): void {
+  if (event.key !== "Escape" || !event.currentTarget.open) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  event.currentTarget.open = false;
+  event.currentTarget.querySelector("summary")?.focus();
+}
+
+function shutDetails(event: ReactMouseEvent<HTMLButtonElement>): void {
+  const details = event.currentTarget.closest("details");
+  if (details) {
+    details.open = false;
+  }
 }

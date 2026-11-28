@@ -54,20 +54,28 @@ export function WellEditor({
   value,
   onChange,
   status,
+  fill = false,
+  readOnly = false,
+  onFormat,
 }: {
   label: string;
   language: string;
   value: string;
   onChange: (value: string) => void;
   status: string;
+  fill?: boolean;
+  readOnly?: boolean;
+  onFormat?: () => void;
 }) {
   const [pos, setPos] = useState({ line: 1, column: 1 });
+  const invalid = status !== "" && !status.startsWith("Valid");
   return (
-    <div className="well-block">
-      <div className="row-label">{label}</div>
+    <div className={fill ? "well-block fill" : "well-block"}>
+      {!fill && <div className="row-label">{label}</div>}
       <div className="well">
+        <div className={fill ? "well-fill" : undefined}>
         <Editor
-          height="280px"
+          height={fill ? "100%" : "280px"}
           language={language}
           theme="bench-well"
           value={value}
@@ -91,14 +99,24 @@ export function WellEditor({
             automaticLayout: true,
             ariaLabel: label,
             overviewRulerLanes: 0,
+            readOnly,
+            domReadOnly: readOnly,
           }}
         />
-      </div>
-      <div className="well-status" role="status">
-        <span className="mono">
-          Ln {pos.line}, Col {pos.column}
-        </span>
-        <span>{status}</span>
+        </div>
+        <div className="well-status" role="status">
+          <span className="mono">
+            Ln {pos.line}, Col {pos.column}
+          </span>
+          <span className="well-actions">
+            {onFormat && (
+              <button type="button" onClick={onFormat} disabled={readOnly}>
+                Format
+              </button>
+            )}
+            <span className={invalid ? "bad" : undefined}>{status}</span>
+          </span>
+        </div>
       </div>
     </div>
   );
