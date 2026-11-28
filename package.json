@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc -p packages/shared/tsconfig.json && tsc -p packages/db/tsconfig.json && tsc -p apps/server/tsconfig.json",
     "start": "node apps/server/dist/index.js",
-    "test": "node --test packages/db/dist/open.test.js apps/server/dist/smoke.test.js apps/server/dist/m1.test.js apps/server/dist/m2.test.js"
+    "test": "node --test packages/db/dist/open.test.js apps/server/dist/smoke.test.js apps/server/dist/m1.test.js apps/server/dist/m2.test.js apps/server/dist/m3.test.js"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

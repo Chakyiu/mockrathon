@@ -8,8 +8,11 @@ import {
   type ResponseHeader,
 } from "@mockrathon/shared";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
-import { bagOf, parseIngressPath, pickMock } from "./match.js";
+import { startSandbox, type Sandbox } from "../sandbox/client.js";
+import { scriptLimits } from "../sandbox/limits.js";
+import { shapeScriptResult } from "../sandbox/result.js";
 import { assetFile, resolveRuntime, type RuntimeOptions } from "../runtime.js";
+import { bagOf, parseIngressPath, pathParams, pickMock } from "./match.js";
 
 const MAX_DELAY_MS = 60_000;
 const METHODS = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const;
@@ -18,7 +21,11 @@ type CapturedBody = { bytes: Buffer; truncated: boolean };
 
 export function createIngress(db: AppDatabase, loggerOrOptions: boolean | RuntimeOptions = false) {
   const { logger, dataDir } = resolveRuntime(loggerOrOptions);
+  const sandbox = startSandbox();
   const app = Fastify({ logger, bodyLimit: HARD_MAX_MATCH_BODY_BYTES });
+  app.addHook("onClose", async () => {
+    await sandbox.stop();
+  });
   // shortcut: bodies above the 5 MiB hard cap are rejected with 413. Auth and request logs are later milestones.
   app.removeAllContentTypeParsers();
   app.addContentTypeParser(
@@ -36,9 +43,9 @@ export function createIngress(db: AppDatabase, loggerOrOptions: boolean | Runtim
   app.route({
     method: [...METHODS],
     url: "/*",
-    handler: (request, reply) => handle(db, dataDir, request, reply),
+    handler: (request, reply) => handle(db, dataDir, sandbox, request, reply),
   });
-  app.setNotFoundHandler((request, reply) => handle(db, dataDir, request, reply));
+  app.setNotFoundHandler((request, reply) => handle(db, dataDir, sandbox, request, reply));
   app.setErrorHandler((error: unknown, _request, reply) => {
     const code =
       typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
@@ -53,6 +60,7 @@ export function createIngress(db: AppDatabase, loggerOrOptions: boolean | Runtim
 async function handle(
   db: AppDatabase,
   dataDir: string,
+  sandbox: Sandbox,
   request: FastifyRequest,
   reply: FastifyReply,
 ) {
@@ -75,6 +83,9 @@ async function handle(
   });
   if (mock === undefined) {
     return unmatched(reply);
+  }
+  if (mock.response_mode === "script") {
+    return respondWithScript(sandbox, project, mock, request, target.path, captured, reply);
   }
   const headers = readHeaders(mock.response_headers_json);
   let contentType = defaultContentType(mock.body_kind);
@@ -113,6 +124,103 @@ async function handle(
     return reply.send();
   }
   return reply.send(mock.body_text ?? (mock.body_kind === "json" ? "null" : ""));
+}
+
+async function respondWithScript(
+  sandbox: Sandbox,
+  project: { id: string; slug: string; settings_json: string },
+  mock: {
+    id: string;
+    name: string;
+    path_template: string;
+    script_source: string | null;
+    response_status: number;
+    response_headers_json: string;
+    delay_ms: number;
+  },
+  request: FastifyRequest,
+  requestPath: string,
+  captured: CapturedBody | undefined,
+  reply: FastifyReply,
+) {
+  const limits = scriptLimits(project.settings_json);
+  const outcome = await sandbox.run({
+    source: mock.script_source ?? "",
+    timeoutMs: limits.timeoutMs,
+    memoryMb: limits.memoryMb,
+    request: scriptPayload(project, mock, request, requestPath, captured),
+  });
+  if (!outcome.ok) {
+    return scriptFailed(reply, mock.id);
+  }
+  const shaped = shapeScriptResult(outcome.value, {
+    status: mock.response_status,
+    headers: readHeaders(mock.response_headers_json),
+  });
+  if (!shaped.ok) {
+    return scriptFailed(reply, mock.id);
+  }
+  await sleep(Math.min(Math.max(mock.delay_ms, 0), MAX_DELAY_MS));
+  reply
+    .code(shaped.http.status)
+    .header("X-Mockrathon-Matched", "yes")
+    .header("X-Mockrathon-Mock-Id", mock.id);
+  for (const header of shaped.http.headers) {
+    reply.header(header.name, header.value);
+  }
+  if (shaped.http.contentType !== undefined) {
+    reply.type(shaped.http.contentType);
+  }
+  if (shaped.http.body.length === 0) {
+    return reply.send();
+  }
+  return reply.send(shaped.http.body);
+}
+
+function scriptPayload(
+  project: { id: string; slug: string },
+  mock: { id: string; name: string; path_template: string },
+  request: FastifyRequest,
+  requestPath: string,
+  captured: CapturedBody | undefined,
+): unknown {
+  const truncated = captured?.truncated ?? false;
+  const bodyText = captured?.bytes.toString("utf8") ?? "";
+  let bodyJson: unknown = null;
+  // A truncated body is not a complete document, so bodyJson stays null.
+  if (!truncated && bodyText !== "") {
+    try {
+      bodyJson = JSON.parse(bodyText) as unknown;
+    } catch {
+      bodyJson = null;
+    }
+  }
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(bagOf(request.headers))) {
+    headers[name.toLowerCase()] = Array.isArray(value) ? value.join(", ") : value;
+  }
+  return {
+    method: request.method,
+    path: requestPath,
+    params: pathParams(mock.path_template, requestPath),
+    query: bagOf(request.query),
+    headers,
+    bodyText,
+    bodyJson,
+    bodyTruncated: truncated,
+    project: { id: project.id, slug: project.slug },
+    mock: { id: mock.id, name: mock.name },
+  };
+}
+
+// Script detail stays off the HTTP response; request logs arrive in M6.
+function scriptFailed(reply: FastifyReply, mockId: string) {
+  return reply
+    .code(500)
+    .header("X-Mockrathon-Matched", "yes")
+    .header("X-Mockrathon-Mock-Id", mockId)
+    .header("X-Mockrathon-Script-Error", "1")
+    .send({ error: "script_failed" });
 }
 
 function unmatched(reply: FastifyReply) {

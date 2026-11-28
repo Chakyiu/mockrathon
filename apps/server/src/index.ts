@@ -3,7 +3,7 @@ import { openDatabase } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
 import { createIngress } from "./ingress/app.js";
 
-// Sandbox worker is not started. isolated-vm is not a dependency of this process.
+// Ingress supervises the sandbox worker. isolated-vm loads only in that child.
 const db = openDatabase(databaseUrlFromEnv());
 const ingress = createIngress(db, true);
 const control = createControl(db, true);

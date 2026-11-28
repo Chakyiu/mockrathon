@@ -1,6 +1,6 @@
 FROM node:24-bookworm-slim
 
-# better-sqlite3 has no prebuild for this Node ABI, so the image compiles it.
+# better-sqlite3 and isolated-vm have no prebuild for this Node ABI, so the image compiles them.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/*

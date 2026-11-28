@@ -178,6 +178,12 @@ export const mockCreateSchema = z.strictObject({
   response_status: z.number().int().min(100).max(599).default(200),
   response_headers: responseHeadersSchema.default([]),
   enabled: z.boolean().default(true),
+  response_mode: z.enum(["static", "script"]).default("static"),
+  script_source: z
+    .string()
+    .max(100_000)
+    .refine((value) => !value.includes("\0"), "invalid script")
+    .optional(),
   ...mockBodyFields,
 });
 
@@ -190,6 +196,12 @@ export const mockPatchSchema = z.strictObject({
   response_status: z.number().int().min(100).max(599).optional(),
   response_headers: responseHeadersSchema.optional(),
   enabled: z.boolean().optional(),
+  response_mode: z.enum(["static", "script"]).optional(),
+  script_source: z
+    .string()
+    .max(100_000)
+    .refine((value) => !value.includes("\0"), "invalid script")
+    .optional(),
   ...mockBodyFields,
 });
 

@@ -71,8 +71,7 @@ export function pickMock<T extends Matchable>(
   const ranked: { mock: T; predicates: number }[] = [];
   for (const mock of mocks) {
     if (
-      mock.response_mode !== "static" ||
-      !STATIC_KINDS.has(mock.body_kind) ||
+      !servable(mock) ||
       (mock.method !== "*" && mock.method !== requestMethod) ||
       !pathMatches(mock.path_template, requestPath)
     ) {
@@ -123,6 +122,29 @@ export function pickMock<T extends Matchable>(
     return left.mock.id < right.mock.id ? -1 : 1;
   });
   return ranked[0]?.mock;
+}
+
+export function pathParams(template: string, requestPath: string): Record<string, string> {
+  const templateSegments = segments(template);
+  const requestSegments = segments(requestPath);
+  const params: Record<string, string> = {};
+  for (let index = 0; index < templateSegments.length; index += 1) {
+    const expected = templateSegments[index];
+    if (expected === "*") {
+      break;
+    }
+    if (expected.startsWith(":")) {
+      params[expected.slice(1)] = requestSegments[index] ?? "";
+    }
+  }
+  return params;
+}
+
+function servable(mock: Matchable): boolean {
+  if (mock.response_mode === "script") {
+    return true;
+  }
+  return mock.response_mode === "static" && STATIC_KINDS.has(mock.body_kind);
 }
 
 export function parseIngressPath(

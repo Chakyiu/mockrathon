@@ -139,7 +139,17 @@ export function registerProjectRoutes(
       if (!input.ok) {
         return invalid(reply, input.message);
       }
-      const stored = mockStorage(input.data, "create");
+      const script = scriptFields(input.data.response_mode, input.data.script_source ?? null);
+      if (!script.ok) {
+        return invalid(reply, script.message);
+      }
+      if (script.response_mode === "script" && hasStaticBody(input.data)) {
+        return invalid(reply, "script responses have no static body");
+      }
+      const stored =
+        script.response_mode === "script"
+          ? scriptBody()
+          : mockStorage(input.data, "create");
       if (!stored.ok || stored.skip) {
         return invalid(reply, stored.ok ? "body or body_kind is required" : stored.message);
       }
@@ -147,7 +157,7 @@ export function registerProjectRoutes(
         return invalid(reply, "asset not found");
       }
       const now = Date.now();
-      const row = await insertMock(db.orm, mockRow(project.id, input.data, stored, now));
+      const row = await insertMock(db.orm, mockRow(project.id, input.data, stored, script, now));
       return reply.code(201).send(toMock(row));
     },
   );
@@ -178,9 +188,27 @@ export function registerProjectRoutes(
       if (!hasField(input.data)) {
         return invalid(reply, "no fields");
       }
+      const existing = await getMock(db.orm, projectId, mockId);
+      if (existing === undefined) {
+        return missing(reply);
+      }
+      const mode =
+        input.data.response_mode ?? (existing.response_mode === "script" ? "script" : "static");
+      const source =
+        input.data.script_source !== undefined ? input.data.script_source : existing.script_source;
+      const script = scriptFields(mode, source);
+      if (!script.ok) {
+        return invalid(reply, script.message);
+      }
+      if (script.response_mode === "script" && hasStaticBody(input.data)) {
+        return invalid(reply, "script responses have no static body");
+      }
       const stored = mockStorage(input.data, "patch");
       if (!stored.ok) {
         return invalid(reply, stored.message);
+      }
+      if (script.response_mode === "static" && stored.skip && existing.response_mode === "script") {
+        return invalid(reply, "body or body_kind is required");
       }
       if (
         !stored.skip &&
@@ -194,6 +222,13 @@ export function registerProjectRoutes(
         patch.body_kind = stored.body_kind;
         patch.body_text = stored.body_text;
         patch.asset_id = stored.asset_id;
+      }
+      patch.response_mode = script.response_mode;
+      patch.script_source = script.script_source;
+      if (script.response_mode === "script") {
+        patch.body_kind = "empty";
+        patch.body_text = null;
+        patch.asset_id = null;
       }
       const updated = await updateMock(db.orm, projectId, mockId, patch);
       if (updated === undefined) {
@@ -220,10 +255,49 @@ export function registerProjectRoutes(
   );
 }
 
+const HANDLE_FN = /function\s+handle\s*\(/;
+
+function scriptBody(): Extract<MockStorage, { ok: true; skip: false }> {
+  return { ok: true, skip: false, body_kind: "empty", body_text: null, asset_id: null };
+}
+
+function scriptFields(
+  mode: "static" | "script",
+  source: string | null,
+):
+  | { ok: true; response_mode: "static" | "script"; script_source: string | null }
+  | { ok: false; message: string } {
+  if (mode === "static") {
+    if (source !== null && source.trim() !== "") {
+      return { ok: false, message: "script_source is only for script mode" };
+    }
+    return { ok: true, response_mode: "static", script_source: null };
+  }
+  if (source === null || !HANDLE_FN.test(source)) {
+    return { ok: false, message: "script_source must define function handle" };
+  }
+  return { ok: true, response_mode: "script", script_source: source };
+}
+
+function hasStaticBody(input: {
+  body?: unknown;
+  body_text?: unknown;
+  asset_id?: unknown;
+  body_kind?: string;
+}): boolean {
+  return (
+    input.body !== undefined ||
+    input.body_text !== undefined ||
+    input.asset_id !== undefined ||
+    (input.body_kind !== undefined && input.body_kind !== "empty")
+  );
+}
+
 function mockRow(
   projectId: string,
   input: MockCreate,
   stored: Extract<MockStorage, { ok: true; skip: false }>,
+  script: { response_mode: "static" | "script"; script_source: string | null },
   now: number,
 ): MocksTable {
   return {
@@ -247,8 +321,8 @@ function mockRow(
     body_kind: stored.body_kind,
     body_text: stored.body_text,
     asset_id: stored.asset_id,
-    response_mode: "static",
-    script_source: null,
+    response_mode: script.response_mode,
+    script_source: script.script_source,
     auth_mode: "inherit",
     auth_profile_id: null,
     created_at: now,
@@ -356,6 +430,7 @@ function toMock(row: MocksTable) {
     match_headers: readJsonValue(row.match_headers_json, []),
     match_body: readJsonValue(row.match_body_json, null),
     response_mode: row.response_mode,
+    script_source: row.script_source,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
