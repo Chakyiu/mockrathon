@@ -3,6 +3,7 @@ import { DEFAULT_MAX_ASSET_BYTES } from "@mockrathon/shared";
 import multipart from "@fastify/multipart";
 import Fastify from "fastify";
 import { resolveRuntime, type RuntimeOptions } from "../runtime.js";
+import { registerAuthRoutes } from "./auth.js";
 import { registerAssetRoutes } from "./assets.js";
 import { registerProjectRoutes } from "./resources.js";
 
@@ -21,6 +22,7 @@ export function createControl(db: AppDatabase, loggerOrOptions: boolean | Runtim
     return { status: "ok" };
   });
   registerProjectRoutes(app, db, dataDir);
+  registerAuthRoutes(app, db);
   registerAssetRoutes(app, db, dataDir);
   return app;
 }

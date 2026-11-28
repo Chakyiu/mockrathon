@@ -19,6 +19,38 @@ export interface ProjectsTable {
   updated_at: number;
 }
 
+export interface AuthProfilesTable {
+  id: string;
+  project_id: string;
+  mock_id: string | null;
+  name: string;
+  kind: string;
+  config_json: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface OauthClientsTable {
+  id: string;
+  project_id: string;
+  client_id: string;
+  client_secret_hash: string;
+  redirect_uris_json: string;
+  created_at: number;
+}
+
+export interface OauthCodesTable {
+  code_hash: string;
+  project_id: string;
+  client_id: string;
+  redirect_uri: string;
+  scope: string;
+  code_challenge: string | null;
+  code_challenge_method: string | null;
+  expires_at: number;
+  consumed_at: number | null;
+}
+
 export interface MocksTable {
   id: string;
   project_id: string;
@@ -47,6 +79,9 @@ export interface MocksTable {
 
 export interface Schema {
   assets: AssetsTable;
-  projects: ProjectsTable;
+  auth_profiles: AuthProfilesTable;
   mocks: MocksTable;
+  oauth_clients: OauthClientsTable;
+  oauth_codes: OauthCodesTable;
+  projects: ProjectsTable;
 }
