@@ -163,7 +163,7 @@ export function EndpointsPage({
     if (
       current &&
       JSON.stringify(current) !== savedRef.current &&
-      current.cases.some((item) => item.id === endpointId)
+      (current.cases.some((item) => item.id === endpointId) || current.removedIds.includes(endpointId))
     ) {
       return;
     }
@@ -286,11 +286,14 @@ export function EndpointsPage({
       requestAnimationFrame(() => document.getElementById("editor-status")?.focus());
       return false;
     }
+    const draftIds = new Set(
+      [...draft.cases.map((current) => current.id), ...draft.removedIds].filter((id): id is string => id !== null),
+    );
     const clash = groups.some(
       (group) =>
         group.method === draft.method &&
         group.path === draft.path &&
-        !group.cases.some((item) => draft.cases.some((current) => current.id !== null && current.id === item.id)),
+        !group.cases.some((item) => item.id !== null && draftIds.has(item.id)),
     );
     if (clash) {
       setIssue(`${draft.method} ${draft.path} already exists.`);
@@ -671,6 +674,14 @@ export function EndpointsPage({
                     >
                       Move case down
                     </button>
+                    <button
+                      type="button"
+                      className="text danger"
+                      onClick={(event) => { shutDetails(event); removeCase(selected.key); }}
+                      disabled={draft.cases.length <= 1}
+                    >
+                      Delete case
+                    </button>
                     <button type="button" className="text danger" onClick={(event) => { shutDetails(event); askDelete(); }}>
                       Delete endpoint
                     </button>
@@ -1013,6 +1024,23 @@ export function EndpointsPage({
     const [item] = cases.splice(index, 1);
     cases.splice(target, 0, item);
     update({ cases });
+  }
+
+  function removeCase(key: string): void {
+    if (draft === null || draft.cases.length <= 1) {
+      return;
+    }
+    const index = draft.cases.findIndex((item) => item.key === key);
+    if (index < 0) {
+      return;
+    }
+    const target = draft.cases[index];
+    const cases = draft.cases.filter((item) => item.key !== key);
+    const removedIds = target.id !== null ? [...draft.removedIds, target.id] : draft.removedIds;
+    const nextSelected = cases[Math.min(index, cases.length - 1)];
+    const nextRouteId = nextSelected.id ?? cases.find((item) => item.id !== null)?.id ?? routeId;
+    update({ cases, removedIds });
+    go(href(nextRouteId, tab, nextSelected.key), true);
   }
 
   function changeFormat(item: CaseDraft, format: Format): void {

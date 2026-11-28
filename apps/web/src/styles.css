@@ -266,6 +266,20 @@ main {
   align-items: end;
 }
 
+.script-layout {
+  align-items: start;
+}
+
+.script-layout > .well-block {
+  flex: 1;
+  min-width: 0;
+}
+
+.script-layout > .stack {
+  flex: 0 0 260px;
+  min-width: 0;
+}
+
 .list-head,
 .page-head {
   align-items: center;
@@ -1131,6 +1145,10 @@ fieldset.respond.plain {
   .split {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .script-layout > .stack {
+    flex: none;
   }
 
   .file-list li {
