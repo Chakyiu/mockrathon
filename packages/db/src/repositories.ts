@@ -1,5 +1,5 @@
 import { type Kysely } from "kysely";
-import type { MocksTable, ProjectsTable, Schema } from "./schema.js";
+import type { AssetsTable, MocksTable, ProjectsTable, Schema } from "./schema.js";
 
 export async function insertProject(
   db: Kysely<Schema>,
@@ -64,6 +64,27 @@ export async function deleteProject(
     .where("id", "=", id)
     .executeTakeFirst();
   return result.numDeletedRows > 0n;
+}
+
+export async function insertAsset(
+  db: Kysely<Schema>,
+  row: AssetsTable,
+): Promise<AssetsTable> {
+  await db.insertInto("assets").values(row).execute();
+  return row;
+}
+
+export function getAsset(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+): Promise<AssetsTable | undefined> {
+  return db
+    .selectFrom("assets")
+    .selectAll()
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
 }
 
 export async function insertMock(

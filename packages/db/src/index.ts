@@ -5,13 +5,15 @@ import Database from "better-sqlite3";
 import { Kysely, SqliteDialect, sql } from "kysely";
 import type { Schema } from "./schema.js";
 
-export type { MocksTable, ProjectsTable, Schema } from "./schema.js";
+export type { AssetsTable, MocksTable, ProjectsTable, Schema } from "./schema.js";
 export {
   deleteMock,
   deleteProject,
+  getAsset,
   getMock,
   getProject,
   getProjectBySlug,
+  insertAsset,
   insertMock,
   insertProject,
   listMatchCandidates,

@@ -1,46 +1,118 @@
-import { getProjectBySlug, listMatchCandidates, type AppDatabase } from "@mockrathon/db";
-import { unmatchedMockBody, type ResponseHeader } from "@mockrathon/shared";
-import Fastify, { type FastifyReply } from "fastify";
-import { parseIngressPath, pickMock } from "./match.js";
+import { createReadStream } from "node:fs";
+import { access } from "node:fs/promises";
+import { getAsset, getProjectBySlug, listMatchCandidates, type AppDatabase } from "@mockrathon/db";
+import {
+  DEFAULT_MAX_MATCH_BODY_BYTES,
+  HARD_MAX_MATCH_BODY_BYTES,
+  unmatchedMockBody,
+  type ResponseHeader,
+} from "@mockrathon/shared";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import { bagOf, parseIngressPath, pickMock } from "./match.js";
+import { assetFile, resolveRuntime, type RuntimeOptions } from "../runtime.js";
 
 const MAX_DELAY_MS = 60_000;
+const METHODS = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const;
 
-export function createIngress(db: AppDatabase, logger = false) {
-  const app = Fastify({ logger });
-  // shortcut: predicates, non-JSON bodies, auth, and request logs are later milestones.
-  app.setNotFoundHandler(async (request, reply) => {
-    const target = parseIngressPath(request.url);
-    if (target === null || isReserved(target.path)) {
-      return unmatched(reply);
+type CapturedBody = { bytes: Buffer; truncated: boolean };
+
+export function createIngress(db: AppDatabase, loggerOrOptions: boolean | RuntimeOptions = false) {
+  const { logger, dataDir } = resolveRuntime(loggerOrOptions);
+  const app = Fastify({ logger, bodyLimit: HARD_MAX_MATCH_BODY_BYTES });
+  // shortcut: bodies above the 5 MiB hard cap are rejected with 413. Auth and request logs are later milestones.
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser(
+    "*",
+    { parseAs: "buffer", bodyLimit: HARD_MAX_MATCH_BODY_BYTES },
+    (_request, rawBody, done) => {
+      const bytes = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody);
+      const truncated = bytes.length > DEFAULT_MAX_MATCH_BODY_BYTES;
+      done(null, {
+        bytes: truncated ? bytes.subarray(0, DEFAULT_MAX_MATCH_BODY_BYTES) : bytes,
+        truncated,
+      });
+    },
+  );
+  app.route({
+    method: [...METHODS],
+    url: "/*",
+    handler: (request, reply) => handle(db, dataDir, request, reply),
+  });
+  app.setNotFoundHandler((request, reply) => handle(db, dataDir, request, reply));
+  app.setErrorHandler((error: unknown, _request, reply) => {
+    const code =
+      typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    if (code === "FST_ERR_CTP_BODY_TOO_LARGE") {
+      return reply.code(413).send({ error: "body_too_large" });
     }
-    const project = await getProjectBySlug(db.orm, target.slug);
-    if (project === undefined) {
-      return unmatched(reply);
-    }
-    const candidates = await listMatchCandidates(db.orm, project.id);
-    const mock = pickMock(candidates, request.method, target.path);
-    if (mock === undefined) {
-      return unmatched(reply);
-    }
-    const headers = readHeaders(mock.response_headers_json);
-    const body = mock.body_text ?? "null";
-    await sleep(Math.min(Math.max(mock.delay_ms, 0), MAX_DELAY_MS));
-    let contentType = "application/json";
-    for (const header of headers) {
-      if (header.name.toLowerCase() === "content-type") {
-        contentType = header.value;
-        continue;
-      }
-      reply.header(header.name, header.value);
-    }
-    return reply
-      .code(mock.response_status)
-      .header("X-Mockrathon-Matched", "yes")
-      .header("X-Mockrathon-Mock-Id", mock.id)
-      .type(contentType)
-      .send(body);
+    return reply.send(error);
   });
   return app;
+}
+
+async function handle(
+  db: AppDatabase,
+  dataDir: string,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const target = parseIngressPath(request.url);
+  if (target === null || isReserved(target.path)) {
+    return unmatched(reply);
+  }
+  const project = await getProjectBySlug(db.orm, target.slug);
+  if (project === undefined) {
+    return unmatched(reply);
+  }
+  const captured = capturedBody(request.body);
+  const truncated = captured?.truncated ?? false;
+  const candidates = await listMatchCandidates(db.orm, project.id);
+  const mock = pickMock(candidates, request.method, target.path, {
+    query: bagOf(request.query),
+    headers: bagOf(request.headers),
+    bodyText: truncated ? "" : (captured?.bytes.toString("utf8") ?? ""),
+    bodyTruncated: truncated,
+  });
+  if (mock === undefined) {
+    return unmatched(reply);
+  }
+  const headers = readHeaders(mock.response_headers_json);
+  let contentType = defaultContentType(mock.body_kind);
+  let streamPath: string | undefined;
+  if (mock.body_kind === "binary") {
+    if (mock.asset_id === null) {
+      return missingAsset(reply, mock.id);
+    }
+    const asset = await getAsset(db.orm, project.id, mock.asset_id);
+    const filePath = asset === undefined ? undefined : assetFile(dataDir, project.id, asset.id);
+    if (asset === undefined || filePath === undefined || !(await exists(filePath))) {
+      return missingAsset(reply, mock.id);
+    }
+    contentType = contentType ?? asset.content_type;
+    streamPath = filePath;
+  }
+  for (const header of headers) {
+    if (header.name.toLowerCase() === "content-type") {
+      contentType = header.value;
+      continue;
+    }
+    reply.header(header.name, header.value);
+  }
+  await sleep(Math.min(Math.max(mock.delay_ms, 0), MAX_DELAY_MS));
+  reply
+    .code(mock.response_status)
+    .header("X-Mockrathon-Matched", "yes")
+    .header("X-Mockrathon-Mock-Id", mock.id);
+  if (contentType !== undefined) {
+    reply.type(contentType);
+  }
+  if (streamPath !== undefined) {
+    return reply.send(createReadStream(streamPath));
+  }
+  if (mock.body_kind === "empty") {
+    return reply.send();
+  }
+  return reply.send(mock.body_text ?? (mock.body_kind === "json" ? "null" : ""));
 }
 
 function unmatched(reply: FastifyReply) {
@@ -50,8 +122,40 @@ function unmatched(reply: FastifyReply) {
     .send(unmatchedMockBody);
 }
 
+function missingAsset(reply: FastifyReply, mockId: string) {
+  return reply
+    .code(500)
+    .header("X-Mockrathon-Matched", "yes")
+    .header("X-Mockrathon-Mock-Id", mockId)
+    .send({ error: "asset_missing" });
+}
+
+function defaultContentType(kind: string): string | undefined {
+  if (kind === "json") {
+    return "application/json";
+  }
+  if (kind === "xml") {
+    return "application/xml";
+  }
+  if (kind === "text") {
+    return "text/plain";
+  }
+  return undefined;
+}
+
 function isReserved(path: string): boolean {
   return path === "/.mockrathon" || path.startsWith("/.mockrathon/");
+}
+
+function capturedBody(body: unknown): CapturedBody | undefined {
+  if (typeof body !== "object" || body === null) {
+    return undefined;
+  }
+  const record = body as { bytes?: unknown; truncated?: unknown };
+  if (!Buffer.isBuffer(record.bytes) || typeof record.truncated !== "boolean") {
+    return undefined;
+  }
+  return { bytes: record.bytes, truncated: record.truncated };
 }
 
 function readHeaders(text: string): ResponseHeader[] {
@@ -73,6 +177,15 @@ function readHeaders(text: string): ResponseHeader[] {
     return headers;
   } catch {
     return [];
+  }
+}
+
+async function exists(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath);
+    return true;
+  } catch {
+    return false;
   }
 }
 

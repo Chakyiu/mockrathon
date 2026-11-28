@@ -1,3 +1,14 @@
+export interface AssetsTable {
+  id: string;
+  project_id: string;
+  filename: string;
+  content_type: string;
+  byte_size: number;
+  sha256: string;
+  storage_key: string;
+  created_at: number;
+}
+
 export interface ProjectsTable {
   id: string;
   name: string;
@@ -35,6 +46,7 @@ export interface MocksTable {
 }
 
 export interface Schema {
+  assets: AssetsTable;
   projects: ProjectsTable;
   mocks: MocksTable;
 }
