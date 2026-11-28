@@ -13,13 +13,12 @@ import { scriptLimits } from "../sandbox/limits.js";
 import { shapeScriptResult } from "../sandbox/result.js";
 import { assetFile, resolveRuntime, type RuntimeOptions } from "../runtime.js";
 import { checkMockAuth } from "./auth.js";
+import { noteScriptError, openRequestLog, persistRequestLog, type LoggedBody } from "./log.js";
 import { bagOf, parseIngressPath, pathParams, pickMock } from "./match.js";
 import { handleOauth } from "./oauth.js";
 
 const MAX_DELAY_MS = 60_000;
 const METHODS = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const;
-
-type CapturedBody = { bytes: Buffer; truncated: boolean };
 
 export function createIngress(db: AppDatabase, loggerOrOptions: boolean | RuntimeOptions = false) {
   const { logger, dataDir } = resolveRuntime(loggerOrOptions);
@@ -28,7 +27,11 @@ export function createIngress(db: AppDatabase, loggerOrOptions: boolean | Runtim
   app.addHook("onClose", async () => {
     await sandbox.stop();
   });
-  // shortcut: bodies above the 5 MiB hard cap are rejected with 413. Request logs are M6.
+  app.addHook("onSend", async (request, reply, payload) => {
+    await persistRequestLog(db.orm, request, reply.statusCode);
+    return payload;
+  });
+  // shortcut: bodies above the 5 MiB hard cap are rejected with 413 before a log row can be written.
   app.removeAllContentTypeParsers();
   app.addContentTypeParser(
     "*",
@@ -39,6 +42,7 @@ export function createIngress(db: AppDatabase, loggerOrOptions: boolean | Runtim
       done(null, {
         bytes: truncated ? bytes.subarray(0, DEFAULT_MAX_MATCH_BODY_BYTES) : bytes,
         truncated,
+        byteLength: bytes.length,
       });
     },
   );
@@ -75,13 +79,14 @@ async function handle(
   ) {
     return reply.code(204).send();
   }
+  const clock = { started: performance.now(), receivedAt: Date.now() };
   const target = parseIngressPath(request.url);
   if (target === null) {
     return unmatched(reply);
   }
   const captured = capturedBody(request.body);
   if (isOauthPath(target.path)) {
-    return handleOauth(db, request, reply, target.slug, target.path, captured?.bytes);
+    return handleOauth(db, request, reply, target.slug, target.path, captured, clock);
   }
   if (isReserved(target.path)) {
     return unmatched(reply);
@@ -90,6 +95,12 @@ async function handle(
   if (project === undefined) {
     return unmatched(reply);
   }
+  const draft = openRequestLog(request, {
+    ...clock,
+    projectId: project.id,
+    path: target.path,
+    captured,
+  });
   const truncated = captured?.truncated ?? false;
   const candidates = await listMatchCandidates(db.orm, project.id);
   const mock = pickMock(candidates, request.method, target.path, {
@@ -102,6 +113,11 @@ async function handle(
     return unmatched(reply);
   }
   const auth = await checkMockAuth(db, project.id, mock, request, captured?.bytes ?? Buffer.alloc(0));
+  draft.mockId = mock.id;
+  draft.matched = 1;
+  draft.authResult = auth.ok ? "ok" : auth.error;
+  draft.redactHeaders = auth.secretHeaders ?? [];
+  draft.redactQuery = auth.secretQuery ?? [];
   if (!auth.ok) {
     return authRejected(reply, mock.id, auth);
   }
@@ -161,7 +177,7 @@ async function respondWithScript(
   },
   request: FastifyRequest,
   requestPath: string,
-  captured: CapturedBody | undefined,
+  captured: LoggedBody | undefined,
   reply: FastifyReply,
 ) {
   const limits = scriptLimits(project.settings_json);
@@ -172,6 +188,7 @@ async function respondWithScript(
     request: scriptPayload(project, mock, request, requestPath, captured),
   });
   if (!outcome.ok) {
+    noteScriptError(request, outcome.message);
     return scriptFailed(reply, mock.id);
   }
   const shaped = shapeScriptResult(outcome.value, {
@@ -179,6 +196,7 @@ async function respondWithScript(
     headers: readHeaders(mock.response_headers_json),
   });
   if (!shaped.ok) {
+    noteScriptError(request, shaped.message);
     return scriptFailed(reply, mock.id);
   }
   await sleep(Math.min(Math.max(mock.delay_ms, 0), MAX_DELAY_MS));
@@ -203,7 +221,7 @@ function scriptPayload(
   mock: { id: string; name: string; path_template: string },
   request: FastifyRequest,
   requestPath: string,
-  captured: CapturedBody | undefined,
+  captured: LoggedBody | undefined,
 ): unknown {
   const truncated = captured?.truncated ?? false;
   const bodyText = captured?.bytes.toString("utf8") ?? "";
@@ -234,7 +252,7 @@ function scriptPayload(
   };
 }
 
-// Script detail stays off the HTTP response; request logs arrive in M6.
+// The message stays on the request log. The HTTP body stays script_failed.
 function scriptFailed(reply: FastifyReply, mockId: string) {
   return reply
     .code(500)
@@ -309,15 +327,19 @@ function isReserved(path: string): boolean {
   return path === "/.mockrathon" || path.startsWith("/.mockrathon/");
 }
 
-function capturedBody(body: unknown): CapturedBody | undefined {
+function capturedBody(body: unknown): LoggedBody | undefined {
   if (typeof body !== "object" || body === null) {
     return undefined;
   }
-  const record = body as { bytes?: unknown; truncated?: unknown };
-  if (!Buffer.isBuffer(record.bytes) || typeof record.truncated !== "boolean") {
+  const record = body as { bytes?: unknown; truncated?: unknown; byteLength?: unknown };
+  if (
+    !Buffer.isBuffer(record.bytes) ||
+    typeof record.truncated !== "boolean" ||
+    typeof record.byteLength !== "number"
+  ) {
     return undefined;
   }
-  return { bytes: record.bytes, truncated: record.truncated };
+  return { bytes: record.bytes, truncated: record.truncated, byteLength: record.byteLength };
 }
 
 function readHeaders(text: string): ResponseHeader[] {

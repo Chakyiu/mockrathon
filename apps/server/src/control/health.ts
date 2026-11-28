@@ -6,6 +6,7 @@ import { resolveRuntime, type RuntimeOptions } from "../runtime.js";
 import { registerAuthRoutes } from "./auth.js";
 import { registerAssetRoutes } from "./assets.js";
 import { registerFolderRoutes } from "./folders.js";
+import { registerLogRoutes } from "./logs.js";
 import { registerProjectRoutes } from "./resources.js";
 import { registerWeb } from "./web.js";
 
@@ -27,6 +28,7 @@ export function createControl(db: AppDatabase, loggerOrOptions: boolean | Runtim
     ingress_origin: ingressOrigin(),
   }));
   registerProjectRoutes(app, db, dataDir);
+  registerLogRoutes(app, db);
   registerAuthRoutes(app, db);
   registerAssetRoutes(app, db, dataDir);
   registerFolderRoutes(app, db);

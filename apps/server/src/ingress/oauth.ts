@@ -11,6 +11,7 @@ import { parseAuthConfig, type Oauth2Config } from "@mockrathon/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { signJwt, unixNow } from "./jwt.js";
 import { headerValue } from "./auth.js";
+import { openRequestLog, type LoggedBody } from "./log.js";
 import { safeEqual, sha256Hex } from "./secrets.js";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -23,12 +24,20 @@ export async function handleOauth(
   reply: FastifyReply,
   slug: string,
   path: string,
-  body: Buffer | undefined,
+  captured: LoggedBody | undefined,
+  clock: { started: number; receivedAt: number },
 ): Promise<unknown> {
   const project = await getProjectBySlug(db.orm, slug);
   if (project === undefined) {
     return reply.code(404).send({ error: "not_found" });
   }
+  const draft = openRequestLog(request, {
+    ...clock,
+    projectId: project.id,
+    path,
+    captured,
+  });
+  draft.authResult = "oauth";
   const profile = await oauthProfile(db, project.id);
   if (profile === undefined) {
     return reply.code(404).send({ error: "oauth_not_configured" });
@@ -42,7 +51,7 @@ export async function handleOauth(
   if (request.method !== "POST") {
     return reply.code(405).header("Allow", "POST").send({ error: "method_not_allowed" });
   }
-  return token(db, request, reply, project.id, profile, body);
+  return token(db, request, reply, project.id, profile, captured?.bytes);
 }
 
 async function oauthProfile(db: AppDatabase, projectId: string): Promise<Oauth2Config | undefined> {

@@ -61,6 +61,30 @@ export interface OauthCodesTable {
   consumed_at: number | null;
 }
 
+export interface RequestLogsTable {
+  id: string;
+  project_id: string;
+  mock_id: string | null;
+  received_at: number;
+  method: string;
+  path: string;
+  query_json: string | null;
+  headers_json: string | null;
+  body_preview: string | null;
+  body_truncated: number;
+  auth_result: string;
+  matched: number;
+  response_status: number | null;
+  duration_ms: number;
+  script_error: string | null;
+}
+
+export interface SettingsTable {
+  key: string;
+  value_json: string;
+  updated_at: number;
+}
+
 export interface MocksTable {
   id: string;
   project_id: string;
@@ -95,4 +119,6 @@ export interface Schema {
   oauth_clients: OauthClientsTable;
   oauth_codes: OauthCodesTable;
   projects: ProjectsTable;
+  request_logs: RequestLogsTable;
+  settings: SettingsTable;
 }
