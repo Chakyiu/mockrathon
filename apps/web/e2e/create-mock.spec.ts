@@ -62,4 +62,38 @@ test.describe.serial("builder", () => {
       rmSync(file, { force: true });
     }
   });
+
+  test("renders the script editor at full width and deletes a case and endpoint from the Script tab", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    await openBuilder(page);
+    await page.getByRole("button", { name: "New endpoint" }).click();
+    await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/health");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Add case" }).click();
+    await page.getByRole("tab", { name: "Otherwise" }).click();
+    await page.getByRole("tab", { name: "Script" }).click();
+
+    const wellBox = await page.locator(".well-block").boundingBox();
+    expect(wellBox).not.toBeNull();
+    expect(wellBox!.width).toBeGreaterThan(300);
+
+    await page.getByText("More", { exact: true }).click();
+    await page.getByRole("button", { name: "Delete case" }).click();
+    await expect(page.getByRole("tablist", { name: "Cases" }).getByRole("tab")).toHaveCount(1);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    await page.getByText("More", { exact: true }).click();
+    await page.getByRole("button", { name: "Delete endpoint" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByRole("button", { name: "GET /health" })).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+  });
 });
