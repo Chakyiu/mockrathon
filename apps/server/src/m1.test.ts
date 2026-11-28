@@ -4,7 +4,7 @@ import type { Server } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { openDatabase } from "@mockrathon/db";
+import { openDatabase, openEphemeralPostgres, type AppDatabase } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
 import { createIngress } from "./ingress/app.js";
 import { runSignedIn } from "./test-auth.js";
@@ -25,8 +25,20 @@ test("path params match and a more specific template wins", () => {
   assert.equal(pickMock([{ ...param, method: "*" }], "POST", "/items/9")?.id, "param");
 });
 
-test("integration: created mock is served with status, body, and delay", async () => {
-  await withServers(async ({ control, ingress }) => {
+const backends: { name: string; open: () => Promise<AppDatabase> }[] = [
+  { name: "sqlite", open: openTempSqlite },
+];
+const postgresUrl = process.env.MOCKRATHON_TEST_POSTGRES_URL;
+if (postgresUrl !== undefined && postgresUrl !== "") {
+  backends.push({
+    name: "postgres",
+    open: () => openEphemeralPostgres(postgresUrl),
+  });
+}
+
+for (const backend of backends) {
+test(`integration: created mock is served with status, body, and delay (${backend.name})`, async () => {
+  await withServers(backend.open, async ({ control, ingress }) => {
     const project = await api(`${control}/api/projects`, "POST", {
       name: "Shop",
       slug: "shop",
@@ -62,8 +74,8 @@ test("integration: created mock is served with status, body, and delay", async (
   });
 });
 
-test("integration: unknown path returns X-Mockrathon-Matched no", async () => {
-  await withServers(async ({ control, ingress }) => {
+test(`integration: unknown path returns X-Mockrathon-Matched no (${backend.name})`, async () => {
+  await withServers(backend.open, async ({ control, ingress }) => {
     const project = await api(`${control}/api/projects`, "POST", {
       name: "Shop",
       slug: "shop",
@@ -86,8 +98,8 @@ test("integration: unknown path returns X-Mockrathon-Matched no", async () => {
   });
 });
 
-test("control crud updates and deletes projects and mocks", async () => {
-  await withServers(async ({ control, ingress }) => {
+test(`control crud updates and deletes projects and mocks (${backend.name})`, async () => {
+  await withServers(backend.open, async ({ control, ingress }) => {
     const created = await api(`${control}/api/projects`, "POST", {
       name: "Shop",
       slug: "shop",
@@ -161,6 +173,7 @@ test("control crud updates and deletes projects and mocks", async () => {
     assert.equal(gone.status, 404);
   });
 });
+}
 
 function candidate(
   id: string,
@@ -179,26 +192,41 @@ function candidate(
   };
 }
 
-async function withServers(
-  fn: (urls: { control: string; ingress: string }) => Promise<void>,
-): Promise<void> {
+function openTempSqlite(): Promise<AppDatabase> {
   const dir = mkdtempSync(path.join(tmpdir(), "mockrathon-"));
   const db = openDatabase(`sqlite://${path.join(dir, "mockrathon.db")}`);
-  const control = createControl(db);
-  const ingress = createIngress(db);
+  const close = db.close.bind(db);
+  return Promise.resolve({
+    ...db,
+    close() {
+      close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  });
+}
+
+async function withServers(
+  open: () => Promise<AppDatabase>,
+  fn: (urls: { control: string; ingress: string }) => Promise<void>,
+): Promise<void> {
+  const db = await open();
   try {
-    await control.listen({ host: "127.0.0.1", port: 0 });
-    await ingress.listen({ host: "127.0.0.1", port: 0 });
-    const urls = {
-      control: `http://127.0.0.1:${portOf(control.server)}`,
-      ingress: `http://127.0.0.1:${portOf(ingress.server)}`,
-    };
-    await runSignedIn(urls.control, () => fn(urls));
+    const control = createControl(db);
+    const ingress = createIngress(db);
+    try {
+      await control.listen({ host: "127.0.0.1", port: 0 });
+      await ingress.listen({ host: "127.0.0.1", port: 0 });
+      const urls = {
+        control: `http://127.0.0.1:${portOf(control.server)}`,
+        ingress: `http://127.0.0.1:${portOf(ingress.server)}`,
+      };
+      await runSignedIn(urls.control, () => fn(urls));
+    } finally {
+      await ingress.close();
+      await control.close();
+    }
   } finally {
-    await ingress.close();
-    await control.close();
-    db.close();
-    rmSync(dir, { recursive: true, force: true });
+    await db.close();
   }
 }
 
