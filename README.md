@@ -14,7 +14,21 @@ docker compose up --build
 
 The app listens on two ports, published on loopback:
 
-- Ingress `http://127.0.0.1:8080` — mock traffic. With no mocks configured, every request is `404` `{"error":"no_mock_matched"}` and `X-Mockrathon-Matched: no`.
-- Control `http://127.0.0.1:8088/health` — `200` `{"status":"ok"}`.
+- Ingress `http://127.0.0.1:8080` — mock traffic. A request that matches no mock is `404` `{"error":"no_mock_matched"}` and `X-Mockrathon-Matched: no`.
+- Control `http://127.0.0.1:8088/health` — `200` `{"status":"ok"}`. Projects and static JSON mocks are created on this port.
 
 SQLite is the file `/data/mockrathon.db` on the `mockrathon-data` volume. The script sandbox is not loaded. The builder and admin screens are later milestones.
+
+## Create a mock
+
+```bash
+curl -s -X POST http://127.0.0.1:8088/api/projects \
+  -H "content-type: application/json" \
+  -d "{\"name\":\"Shop\",\"slug\":\"shop\"}"
+
+curl -s -X POST http://127.0.0.1:8088/api/projects/PROJECT_ID/mocks \
+  -H "content-type: application/json" \
+  -d "{\"name\":\"Item\",\"method\":\"GET\",\"path_template\":\"/items/:id\",\"body\":{\"ok\":true}}"
+
+curl -s http://127.0.0.1:8080/p/shop/items/42
+```

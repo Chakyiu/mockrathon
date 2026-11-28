@@ -1,0 +1,143 @@
+import { type Kysely } from "kysely";
+import type { MocksTable, ProjectsTable, Schema } from "./schema.js";
+
+export async function insertProject(
+  db: Kysely<Schema>,
+  row: ProjectsTable,
+): Promise<ProjectsTable> {
+  await db.insertInto("projects").values(row).execute();
+  return row;
+}
+
+export function listProjects(db: Kysely<Schema>): Promise<ProjectsTable[]> {
+  return db
+    .selectFrom("projects")
+    .selectAll()
+    .orderBy("created_at", "asc")
+    .execute();
+}
+
+export function getProject(
+  db: Kysely<Schema>,
+  id: string,
+): Promise<ProjectsTable | undefined> {
+  return db
+    .selectFrom("projects")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
+}
+
+export function getProjectBySlug(
+  db: Kysely<Schema>,
+  slug: string,
+): Promise<ProjectsTable | undefined> {
+  return db
+    .selectFrom("projects")
+    .selectAll()
+    .where("slug", "=", slug)
+    .executeTakeFirst();
+}
+
+export async function updateProject(
+  db: Kysely<Schema>,
+  id: string,
+  patch: Partial<Omit<ProjectsTable, "id" | "created_at">>,
+): Promise<ProjectsTable | undefined> {
+  const result = await db
+    .updateTable("projects")
+    .set(patch)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (result.numUpdatedRows === 0n) {
+    return undefined;
+  }
+  return getProject(db, id);
+}
+
+export async function deleteProject(
+  db: Kysely<Schema>,
+  id: string,
+): Promise<boolean> {
+  const result = await db
+    .deleteFrom("projects")
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return result.numDeletedRows > 0n;
+}
+
+export async function insertMock(
+  db: Kysely<Schema>,
+  row: MocksTable,
+): Promise<MocksTable> {
+  await db.insertInto("mocks").values(row).execute();
+  return row;
+}
+
+export function listMocks(
+  db: Kysely<Schema>,
+  projectId: string,
+): Promise<MocksTable[]> {
+  return db
+    .selectFrom("mocks")
+    .selectAll()
+    .where("project_id", "=", projectId)
+    .orderBy("created_at", "asc")
+    .execute();
+}
+
+export function getMock(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+): Promise<MocksTable | undefined> {
+  return db
+    .selectFrom("mocks")
+    .selectAll()
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
+}
+
+export function listMatchCandidates(
+  db: Kysely<Schema>,
+  projectId: string,
+): Promise<MocksTable[]> {
+  return db
+    .selectFrom("mocks")
+    .selectAll()
+    .where("project_id", "=", projectId)
+    .where("enabled", "=", 1)
+    .execute();
+}
+
+export async function updateMock(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+  patch: Partial<Omit<MocksTable, "id" | "project_id" | "created_at">>,
+): Promise<MocksTable | undefined> {
+  const result = await db
+    .updateTable("mocks")
+    .set(patch)
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (result.numUpdatedRows === 0n) {
+    return undefined;
+  }
+  return getMock(db, projectId, id);
+}
+
+export async function deleteMock(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+): Promise<boolean> {
+  const result = await db
+    .deleteFrom("mocks")
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return result.numDeletedRows > 0n;
+}

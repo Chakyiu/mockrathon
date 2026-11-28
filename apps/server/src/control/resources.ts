@@ -1,0 +1,375 @@
+import { randomUUID } from "node:crypto";
+import {
+  deleteMock,
+  deleteProject,
+  getMock,
+  getProject,
+  getProjectBySlug,
+  insertMock,
+  insertProject,
+  listMocks,
+  listProjects,
+  updateMock,
+  updateProject,
+  type AppDatabase,
+  type MocksTable,
+  type ProjectsTable,
+} from "@mockrathon/db";
+import {
+  mockCreateSchema,
+  mockPatchSchema,
+  parseUuid,
+  projectCreateSchema,
+  projectPatchSchema,
+  type MockCreate,
+  type MockPatch,
+  type ProjectCreate,
+  type ProjectPatch,
+  type ResponseHeader,
+} from "@mockrathon/shared";
+import type { FastifyInstance, FastifyReply } from "fastify";
+
+// shortcut: no platform auth until M7.
+export function registerProjectRoutes(app: FastifyInstance, db: AppDatabase): void {
+  app.get("/api/projects", async () => {
+    const rows = await listProjects(db.orm);
+    return rows.map(toProject);
+  });
+
+  app.post("/api/projects", async (request, reply) => {
+    const input = readJson(projectCreateSchema, request.body);
+    if (!input.ok) {
+      return invalid(reply, input.message);
+    }
+    if (await getProjectBySlug(db.orm, input.data.slug)) {
+      return reply.code(409).send({ error: "slug_taken" });
+    }
+    const now = Date.now();
+    const row = await insertProject(db.orm, {
+      id: randomUUID(),
+      name: input.data.name,
+      slug: input.data.slug,
+      description: input.data.description ?? null,
+      settings_json: JSON.stringify(input.data.settings ?? {}),
+      created_at: now,
+      updated_at: now,
+    });
+    return reply.code(201).send(toProject(row));
+  });
+
+  app.get<{ Params: { projectId: string } }>(
+    "/api/projects/:projectId",
+    async (request, reply) => {
+      const project = await findProject(db, request.params.projectId);
+      if (project === undefined) {
+        return missing(reply);
+      }
+      return toProject(project);
+    },
+  );
+
+  app.patch<{ Params: { projectId: string } }>(
+    "/api/projects/:projectId",
+    async (request, reply) => {
+      const id = parseUuid(request.params.projectId);
+      if (id === undefined) {
+        return missing(reply);
+      }
+      const input = readJson(projectPatchSchema, request.body);
+      if (!input.ok) {
+        return invalid(reply, input.message);
+      }
+      if (!hasField(input.data)) {
+        return invalid(reply, "no fields");
+      }
+      if (input.data.slug !== undefined && (await slugTaken(db, input.data.slug, id))) {
+        return reply.code(409).send({ error: "slug_taken" });
+      }
+      const updated = await updateProject(db.orm, id, projectPatch(input.data));
+      if (updated === undefined) {
+        return missing(reply);
+      }
+      return toProject(updated);
+    },
+  );
+
+  app.delete<{ Params: { projectId: string } }>(
+    "/api/projects/:projectId",
+    async (request, reply) => {
+      const id = parseUuid(request.params.projectId);
+      if (id === undefined || !(await deleteProject(db.orm, id))) {
+        return missing(reply);
+      }
+      return reply.code(204).send();
+    },
+  );
+
+  app.get<{ Params: { projectId: string } }>(
+    "/api/projects/:projectId/mocks",
+    async (request, reply) => {
+      const project = await findProject(db, request.params.projectId);
+      if (project === undefined) {
+        return missing(reply);
+      }
+      const rows = await listMocks(db.orm, project.id);
+      return rows.map(toMock);
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    "/api/projects/:projectId/mocks",
+    async (request, reply) => {
+      const project = await findProject(db, request.params.projectId);
+      if (project === undefined) {
+        return missing(reply);
+      }
+      const input = readJson(mockCreateSchema, request.body);
+      if (!input.ok) {
+        return invalid(reply, input.message);
+      }
+      const now = Date.now();
+      const row = await insertMock(db.orm, mockRow(project.id, input.data, now));
+      return reply.code(201).send(toMock(row));
+    },
+  );
+
+  app.get<{ Params: { projectId: string; mockId: string } }>(
+    "/api/projects/:projectId/mocks/:mockId",
+    async (request, reply) => {
+      const mock = await findMock(db, request.params.projectId, request.params.mockId);
+      if (mock === undefined) {
+        return missing(reply);
+      }
+      return toMock(mock);
+    },
+  );
+
+  app.patch<{ Params: { projectId: string; mockId: string } }>(
+    "/api/projects/:projectId/mocks/:mockId",
+    async (request, reply) => {
+      const projectId = parseUuid(request.params.projectId);
+      const mockId = parseUuid(request.params.mockId);
+      if (projectId === undefined || mockId === undefined) {
+        return missing(reply);
+      }
+      const input = readJson(mockPatchSchema, request.body);
+      if (!input.ok) {
+        return invalid(reply, input.message);
+      }
+      if (!hasField(input.data)) {
+        return invalid(reply, "no fields");
+      }
+      const updated = await updateMock(db.orm, projectId, mockId, mockPatch(input.data));
+      if (updated === undefined) {
+        return missing(reply);
+      }
+      return toMock(updated);
+    },
+  );
+
+  app.delete<{ Params: { projectId: string; mockId: string } }>(
+    "/api/projects/:projectId/mocks/:mockId",
+    async (request, reply) => {
+      const projectId = parseUuid(request.params.projectId);
+      const mockId = parseUuid(request.params.mockId);
+      if (
+        projectId === undefined ||
+        mockId === undefined ||
+        !(await deleteMock(db.orm, projectId, mockId))
+      ) {
+        return missing(reply);
+      }
+      return reply.code(204).send();
+    },
+  );
+}
+
+function mockRow(projectId: string, input: MockCreate, now: number): MocksTable {
+  return {
+    id: randomUUID(),
+    project_id: projectId,
+    folder_id: null,
+    name: input.name,
+    enabled: input.enabled ? 1 : 0,
+    method: input.method,
+    path_template: input.path_template,
+    priority: input.priority,
+    match_query_json: null,
+    match_headers_json: null,
+    match_body_json: null,
+    delay_ms: input.delay_ms,
+    response_status: input.response_status,
+    response_headers_json: JSON.stringify(input.response_headers),
+    body_kind: "json",
+    body_text: JSON.stringify(input.body),
+    asset_id: null,
+    response_mode: "static",
+    script_source: null,
+    auth_mode: "inherit",
+    auth_profile_id: null,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+function projectPatch(input: ProjectPatch): Partial<Omit<ProjectsTable, "id" | "created_at">> {
+  const patch: Partial<Omit<ProjectsTable, "id" | "created_at">> = {
+    updated_at: Date.now(),
+  };
+  if (input.name !== undefined) {
+    patch.name = input.name;
+  }
+  if (input.slug !== undefined) {
+    patch.slug = input.slug;
+  }
+  if (input.description !== undefined) {
+    patch.description = input.description;
+  }
+  if (input.settings !== undefined) {
+    patch.settings_json = JSON.stringify(input.settings);
+  }
+  return patch;
+}
+
+function mockPatch(input: MockPatch): Partial<Omit<MocksTable, "id" | "project_id" | "created_at">> {
+  const patch: Partial<Omit<MocksTable, "id" | "project_id" | "created_at">> = {
+    updated_at: Date.now(),
+  };
+  if (input.name !== undefined) {
+    patch.name = input.name;
+  }
+  if (input.method !== undefined) {
+    patch.method = input.method;
+  }
+  if (input.path_template !== undefined) {
+    patch.path_template = input.path_template;
+  }
+  if (input.priority !== undefined) {
+    patch.priority = input.priority;
+  }
+  if (input.delay_ms !== undefined) {
+    patch.delay_ms = input.delay_ms;
+  }
+  if (input.response_status !== undefined) {
+    patch.response_status = input.response_status;
+  }
+  if (input.response_headers !== undefined) {
+    patch.response_headers_json = JSON.stringify(input.response_headers);
+  }
+  if (input.body !== undefined) {
+    patch.body_text = JSON.stringify(input.body);
+  }
+  if (input.enabled !== undefined) {
+    patch.enabled = input.enabled ? 1 : 0;
+  }
+  return patch;
+}
+
+function toProject(row: ProjectsTable) {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    description: row.description,
+    settings: readJsonValue(row.settings_json, {}),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+function toMock(row: MocksTable) {
+  return {
+    id: row.id,
+    project_id: row.project_id,
+    name: row.name,
+    enabled: row.enabled === 1,
+    method: row.method,
+    path_template: row.path_template,
+    priority: row.priority,
+    delay_ms: row.delay_ms,
+    response_status: row.response_status,
+    response_headers: readJsonValue(row.response_headers_json, []) as ResponseHeader[],
+    body: readJsonValue(row.body_text, null),
+    body_kind: row.body_kind,
+    response_mode: row.response_mode,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+async function findProject(
+  db: AppDatabase,
+  projectId: string,
+): Promise<ProjectsTable | undefined> {
+  const id = parseUuid(projectId);
+  if (id === undefined) {
+    return undefined;
+  }
+  return getProject(db.orm, id);
+}
+
+async function findMock(
+  db: AppDatabase,
+  projectId: string,
+  mockId: string,
+): Promise<MocksTable | undefined> {
+  const project = parseUuid(projectId);
+  const mock = parseUuid(mockId);
+  if (project === undefined || mock === undefined) {
+    return undefined;
+  }
+  return getMock(db.orm, project, mock);
+}
+
+async function slugTaken(db: AppDatabase, slug: string, id: string): Promise<boolean> {
+  const existing = await getProjectBySlug(db.orm, slug);
+  return existing !== undefined && existing.id !== id;
+}
+
+function hasField(value: object): boolean {
+  return Object.values(value).some((item) => item !== undefined);
+}
+
+function readJsonValue(text: string | null, fallback: unknown): unknown {
+  if (text === null) {
+    return fallback;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return fallback;
+  }
+}
+
+type JsonSchema<T> = {
+  safeParse: (data: unknown) =>
+    | { success: true; data: T }
+    | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
+};
+
+function readJson<T>(
+  schema: JsonSchema<T>,
+  body: unknown,
+): { ok: true; data: T } | { ok: false; message: string } {
+  const parsed = schema.safeParse(body ?? {});
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues
+        .map((issue) => {
+          const issuePath = issue.path.map(String).join(".");
+          return issuePath === "" ? issue.message : `${issuePath}: ${issue.message}`;
+        })
+        .join("; "),
+    };
+  }
+  return { ok: true, data: parsed.data };
+}
+
+function invalid(reply: FastifyReply, message: string) {
+  return reply.code(400).send({ error: "invalid_request", message });
+}
+
+function missing(reply: FastifyReply) {
+  return reply.code(404).send({ error: "not_found" });
+}
