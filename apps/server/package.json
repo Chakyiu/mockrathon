@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@fastify/multipart": "10.1.9",
     "@mockrathon/db": "workspace:*",
     "@mockrathon/shared": "workspace:*",
     "fastify": "5.12.8"

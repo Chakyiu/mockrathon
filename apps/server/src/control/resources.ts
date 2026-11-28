@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
 import {
   deleteMock,
   deleteProject,
+  getAsset,
   getMock,
   getProject,
   getProjectBySlug,
@@ -18,19 +20,26 @@ import {
 import {
   mockCreateSchema,
   mockPatchSchema,
+  mockStorage,
   parseUuid,
   projectCreateSchema,
   projectPatchSchema,
   type MockCreate,
   type MockPatch,
+  type MockStorage,
   type ProjectCreate,
   type ProjectPatch,
   type ResponseHeader,
 } from "@mockrathon/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { projectAssetDir } from "../runtime.js";
 
 // shortcut: no platform auth until M7.
-export function registerProjectRoutes(app: FastifyInstance, db: AppDatabase): void {
+export function registerProjectRoutes(
+  app: FastifyInstance,
+  db: AppDatabase,
+  dataDir: string,
+): void {
   app.get("/api/projects", async () => {
     const rows = await listProjects(db.orm);
     return rows.map(toProject);
@@ -100,6 +109,9 @@ export function registerProjectRoutes(app: FastifyInstance, db: AppDatabase): vo
       if (id === undefined || !(await deleteProject(db.orm, id))) {
         return missing(reply);
       }
+      await rm(projectAssetDir(dataDir, id), { recursive: true, force: true }).catch(
+        () => undefined,
+      );
       return reply.code(204).send();
     },
   );
@@ -127,8 +139,15 @@ export function registerProjectRoutes(app: FastifyInstance, db: AppDatabase): vo
       if (!input.ok) {
         return invalid(reply, input.message);
       }
+      const stored = mockStorage(input.data, "create");
+      if (!stored.ok || stored.skip) {
+        return invalid(reply, stored.ok ? "body or body_kind is required" : stored.message);
+      }
+      if (stored.asset_id !== null && (await getAsset(db.orm, project.id, stored.asset_id)) === undefined) {
+        return invalid(reply, "asset not found");
+      }
       const now = Date.now();
-      const row = await insertMock(db.orm, mockRow(project.id, input.data, now));
+      const row = await insertMock(db.orm, mockRow(project.id, input.data, stored, now));
       return reply.code(201).send(toMock(row));
     },
   );
@@ -159,7 +178,24 @@ export function registerProjectRoutes(app: FastifyInstance, db: AppDatabase): vo
       if (!hasField(input.data)) {
         return invalid(reply, "no fields");
       }
-      const updated = await updateMock(db.orm, projectId, mockId, mockPatch(input.data));
+      const stored = mockStorage(input.data, "patch");
+      if (!stored.ok) {
+        return invalid(reply, stored.message);
+      }
+      if (
+        !stored.skip &&
+        stored.asset_id !== null &&
+        (await getAsset(db.orm, projectId, stored.asset_id)) === undefined
+      ) {
+        return invalid(reply, "asset not found");
+      }
+      const patch = mockPatch(input.data);
+      if (!stored.skip) {
+        patch.body_kind = stored.body_kind;
+        patch.body_text = stored.body_text;
+        patch.asset_id = stored.asset_id;
+      }
+      const updated = await updateMock(db.orm, projectId, mockId, patch);
       if (updated === undefined) {
         return missing(reply);
       }
@@ -184,7 +220,12 @@ export function registerProjectRoutes(app: FastifyInstance, db: AppDatabase): vo
   );
 }
 
-function mockRow(projectId: string, input: MockCreate, now: number): MocksTable {
+function mockRow(
+  projectId: string,
+  input: MockCreate,
+  stored: Extract<MockStorage, { ok: true; skip: false }>,
+  now: number,
+): MocksTable {
   return {
     id: randomUUID(),
     project_id: projectId,
@@ -194,15 +235,18 @@ function mockRow(projectId: string, input: MockCreate, now: number): MocksTable 
     method: input.method,
     path_template: input.path_template,
     priority: input.priority,
-    match_query_json: null,
-    match_headers_json: null,
-    match_body_json: null,
+    match_query_json: predicatesJson(input.match_query),
+    match_headers_json: predicatesJson(input.match_headers),
+    match_body_json:
+      input.match_body === undefined || input.match_body === null
+        ? null
+        : JSON.stringify(input.match_body),
     delay_ms: input.delay_ms,
     response_status: input.response_status,
     response_headers_json: JSON.stringify(input.response_headers),
-    body_kind: "json",
-    body_text: JSON.stringify(input.body),
-    asset_id: null,
+    body_kind: stored.body_kind,
+    body_text: stored.body_text,
+    asset_id: stored.asset_id,
     response_mode: "static",
     script_source: null,
     auth_mode: "inherit",
@@ -256,13 +300,28 @@ function mockPatch(input: MockPatch): Partial<Omit<MocksTable, "id" | "project_i
   if (input.response_headers !== undefined) {
     patch.response_headers_json = JSON.stringify(input.response_headers);
   }
-  if (input.body !== undefined) {
-    patch.body_text = JSON.stringify(input.body);
+  if (input.match_query !== undefined) {
+    patch.match_query_json = predicatesJson(input.match_query);
+  }
+  if (input.match_headers !== undefined) {
+    patch.match_headers_json = predicatesJson(input.match_headers);
+  }
+  if (input.match_body !== undefined) {
+    patch.match_body_json = input.match_body === null ? null : JSON.stringify(input.match_body);
   }
   if (input.enabled !== undefined) {
     patch.enabled = input.enabled ? 1 : 0;
   }
   return patch;
+}
+
+function predicatesJson(
+  predicates: { name: string; op: string; value?: string }[] | undefined,
+): string | null {
+  if (predicates === undefined || predicates.length === 0) {
+    return null;
+  }
+  return JSON.stringify(predicates);
 }
 
 function toProject(row: ProjectsTable) {
@@ -289,8 +348,13 @@ function toMock(row: MocksTable) {
     delay_ms: row.delay_ms,
     response_status: row.response_status,
     response_headers: readJsonValue(row.response_headers_json, []) as ResponseHeader[],
-    body: readJsonValue(row.body_text, null),
+    body: row.body_kind === "json" ? readJsonValue(row.body_text, null) : null,
+    body_text: row.body_kind === "xml" || row.body_kind === "text" ? row.body_text : null,
     body_kind: row.body_kind,
+    asset_id: row.asset_id,
+    match_query: readJsonValue(row.match_query_json, []),
+    match_headers: readJsonValue(row.match_headers_json, []),
+    match_body: readJsonValue(row.match_body_json, null),
     response_mode: row.response_mode,
     created_at: row.created_at,
     updated_at: row.updated_at,
