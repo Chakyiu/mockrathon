@@ -20,6 +20,7 @@ import {
   isPreviewable,
   jsonIssue,
   kindLabel,
+  newKey,
   pathParams,
   tryUrl,
   xmlIssue,
@@ -1005,7 +1006,7 @@ export function EndpointsPage({
       removedIds: [],
       cases: draft.cases.map((item) => ({
         ...structuredClone(item),
-        key: crypto.randomUUID(),
+        key: newKey(),
         id: null,
         auth: { ...item.auth, profileId: null },
       })),
