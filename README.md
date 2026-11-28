@@ -19,6 +19,17 @@ The app listens on two ports, published on loopback:
 
 SQLite is the file `/data/mockrathon.db` on the `mockrathon-data` volume. A mock with `"response_mode": "script"` runs `function handle(request)` in a child process. The default limit is 250 ms and 16 MB; project settings `script_timeout_ms` and `script_memory_mb` can raise that up to 2000 ms and 64 MB. A timeout, thrown error, or memory abort is HTTP 500 `{"error":"script_failed"}` with `X-Mockrathon-Script-Error: 1`, and the process keeps serving. The builder and admin screens are later milestones.
 
+## Image
+
+Pushes to `main` publish `ghcr.io/chakyiu/mockrathon:latest` and `:sha-<short>`. A semver tag such as `v0.1.0` also publishes `:0.1.0`. `latest` moves only from `main`. The repository is private, so pulling needs a GitHub account that can read the package.
+
+```bash
+docker login ghcr.io -u USERNAME
+docker pull ghcr.io/chakyiu/mockrathon:latest
+```
+
+The image listens on the same ports as above and stores SQLite under `/data`. Mount a volume there. The published image is `linux/amd64`. `docker compose up --build` still builds from a local checkout.
+
 ## Create a mock
 
 ```bash
