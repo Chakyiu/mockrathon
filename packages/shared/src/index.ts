@@ -184,6 +184,8 @@ export const mockCreateSchema = z.strictObject({
     .max(100_000)
     .refine((value) => !value.includes("\0"), "invalid script")
     .optional(),
+  auth_mode: z.enum(["inherit", "profile"]).optional(),
+  auth_profile_id: z.uuid().nullable().optional(),
   ...mockBodyFields,
 });
 
@@ -202,6 +204,8 @@ export const mockPatchSchema = z.strictObject({
     .max(100_000)
     .refine((value) => !value.includes("\0"), "invalid script")
     .optional(),
+  auth_mode: z.enum(["inherit", "profile"]).optional(),
+  auth_profile_id: z.uuid().nullable().optional(),
   ...mockBodyFields,
 });
 
@@ -212,6 +216,22 @@ export function parseUuid(value: string): string | undefined {
 
 export type ProjectCreate = z.infer<typeof projectCreateSchema>;
 export type ProjectPatch = z.infer<typeof projectPatchSchema>;
+export {
+  AUTH_KINDS,
+  authProfileCreateSchema,
+  authProfilePatchSchema,
+  jwtMintSchema,
+  oauthClientCreateSchema,
+  parseAuthConfig,
+  type AuthKind,
+  type AuthProfileCreate,
+  type AuthProfilePatch,
+  type JwtMint,
+  type Oauth2Config,
+  type OauthClientCreate,
+  type ParsedAuth,
+} from "./auth.js";
+
 export type MockCreate = z.infer<typeof mockCreateSchema>;
 export type MockPatch = z.infer<typeof mockPatchSchema>;
 export type ResponseHeader = z.infer<typeof headerSchema>;

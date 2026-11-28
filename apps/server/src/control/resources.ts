@@ -4,6 +4,7 @@ import {
   deleteMock,
   deleteProject,
   getAsset,
+  getAuthProfile,
   getMock,
   getProject,
   getProjectBySlug,
@@ -156,8 +157,15 @@ export function registerProjectRoutes(
       if (stored.asset_id !== null && (await getAsset(db.orm, project.id, stored.asset_id)) === undefined) {
         return invalid(reply, "asset not found");
       }
+      const auth = await assignAuth(db, project.id, undefined, input.data, undefined);
+      if (!auth.ok) {
+        return invalid(reply, auth.message);
+      }
       const now = Date.now();
-      const row = await insertMock(db.orm, mockRow(project.id, input.data, stored, script, now));
+      const row = await insertMock(
+        db.orm,
+        mockRow(project.id, input.data, stored, script, auth, now),
+      );
       return reply.code(201).send(toMock(row));
     },
   );
@@ -230,6 +238,14 @@ export function registerProjectRoutes(
         patch.body_text = null;
         patch.asset_id = null;
       }
+      const auth = await assignAuth(db, projectId, mockId, input.data, existing);
+      if (!auth.ok) {
+        return invalid(reply, auth.message);
+      }
+      if (auth.touched) {
+        patch.auth_mode = auth.auth_mode;
+        patch.auth_profile_id = auth.auth_profile_id;
+      }
       const updated = await updateMock(db.orm, projectId, mockId, patch);
       if (updated === undefined) {
         return missing(reply);
@@ -298,6 +314,7 @@ function mockRow(
   input: MockCreate,
   stored: Extract<MockStorage, { ok: true; skip: false }>,
   script: { response_mode: "static" | "script"; script_source: string | null },
+  auth: { auth_mode: "inherit" | "profile"; auth_profile_id: string | null },
   now: number,
 ): MocksTable {
   return {
@@ -323,8 +340,8 @@ function mockRow(
     asset_id: stored.asset_id,
     response_mode: script.response_mode,
     script_source: script.script_source,
-    auth_mode: "inherit",
-    auth_profile_id: null,
+    auth_mode: auth.auth_mode,
+    auth_profile_id: auth.auth_profile_id,
     created_at: now,
     updated_at: now,
   };
@@ -431,12 +448,59 @@ function toMock(row: MocksTable) {
     match_body: readJsonValue(row.match_body_json, null),
     response_mode: row.response_mode,
     script_source: row.script_source,
+    auth_mode: row.auth_mode,
+    auth_profile_id: row.auth_profile_id,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
 }
 
-async function findProject(
+async function assignAuth(
+  db: AppDatabase,
+  projectId: string,
+  mockId: string | undefined,
+  input: { auth_mode?: "inherit" | "profile"; auth_profile_id?: string | null },
+  existing: { auth_mode: string; auth_profile_id: string | null } | undefined,
+): Promise<
+  | { ok: true; touched: boolean; auth_mode: "inherit" | "profile"; auth_profile_id: string | null }
+  | { ok: false; message: string }
+> {
+  const mentioned = input.auth_mode !== undefined || input.auth_profile_id !== undefined;
+  if (!mentioned) {
+    return {
+      ok: true,
+      touched: false,
+      auth_mode: existing?.auth_mode === "profile" ? "profile" : "inherit",
+      auth_profile_id: existing?.auth_profile_id ?? null,
+    };
+  }
+  const mode = input.auth_mode ?? (existing?.auth_mode === "profile" ? "profile" : "inherit");
+  const profileId =
+    input.auth_profile_id !== undefined
+      ? input.auth_profile_id
+      : mode === "inherit"
+        ? null
+        : (existing?.auth_profile_id ?? null);
+  if (mode === "inherit") {
+    if (profileId !== null) {
+      return { ok: false, message: "inherit does not use auth_profile_id" };
+    }
+    return { ok: true, touched: true, auth_mode: "inherit", auth_profile_id: null };
+  }
+  if (profileId === null) {
+    return { ok: false, message: "auth_profile_id is required" };
+  }
+  if (mockId === undefined) {
+    return { ok: false, message: "set the auth profile after the mock exists" };
+  }
+  const profile = await getAuthProfile(db.orm, projectId, profileId);
+  if (profile === undefined || profile.mock_id !== mockId) {
+    return { ok: false, message: "auth profile is not owned by this mock" };
+  }
+  return { ok: true, touched: true, auth_mode: "profile", auth_profile_id: profileId };
+}
+
+export async function findProject(
   db: AppDatabase,
   projectId: string,
 ): Promise<ProjectsTable | undefined> {
@@ -486,7 +550,7 @@ type JsonSchema<T> = {
     | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
 };
 
-function readJson<T>(
+export function readJson<T>(
   schema: JsonSchema<T>,
   body: unknown,
 ): { ok: true; data: T } | { ok: false; message: string } {
@@ -505,10 +569,10 @@ function readJson<T>(
   return { ok: true, data: parsed.data };
 }
 
-function invalid(reply: FastifyReply, message: string) {
+export function invalid(reply: FastifyReply, message: string) {
   return reply.code(400).send({ error: "invalid_request", message });
 }
 
-function missing(reply: FastifyReply) {
+export function missing(reply: FastifyReply) {
   return reply.code(404).send({ error: "not_found" });
 }

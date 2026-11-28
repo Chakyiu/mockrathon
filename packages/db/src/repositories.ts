@@ -155,10 +155,33 @@ export async function deleteMock(
   projectId: string,
   id: string,
 ): Promise<boolean> {
-  const result = await db
-    .deleteFrom("mocks")
-    .where("project_id", "=", projectId)
-    .where("id", "=", id)
-    .executeTakeFirst();
-  return result.numDeletedRows > 0n;
+  return db.transaction().execute(async (trx) => {
+    const existing = await trx
+      .selectFrom("mocks")
+      .select("id")
+      .where("project_id", "=", projectId)
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (existing === undefined) {
+      return false;
+    }
+    // auth_profiles.mock_id is not a foreign key; the mock's auth_profile_id is.
+    await trx
+      .updateTable("mocks")
+      .set({ auth_profile_id: null })
+      .where("project_id", "=", projectId)
+      .where("id", "=", id)
+      .execute();
+    await trx
+      .deleteFrom("auth_profiles")
+      .where("project_id", "=", projectId)
+      .where("mock_id", "=", id)
+      .execute();
+    const result = await trx
+      .deleteFrom("mocks")
+      .where("project_id", "=", projectId)
+      .where("id", "=", id)
+      .executeTakeFirst();
+    return result.numDeletedRows > 0n;
+  });
 }

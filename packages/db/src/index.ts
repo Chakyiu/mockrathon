@@ -5,7 +5,29 @@ import Database from "better-sqlite3";
 import { Kysely, SqliteDialect, sql } from "kysely";
 import type { Schema } from "./schema.js";
 
-export type { AssetsTable, MocksTable, ProjectsTable, Schema } from "./schema.js";
+export type {
+  AssetsTable,
+  AuthProfilesTable,
+  MocksTable,
+  OauthClientsTable,
+  OauthCodesTable,
+  ProjectsTable,
+  Schema,
+} from "./schema.js";
+export {
+  deleteAuthProfile,
+  deleteOauthClient,
+  getAuthProfile,
+  getDefaultAuthProfile,
+  getOauthClientByClientId,
+  insertAuthProfile,
+  insertOauthClient,
+  insertOauthCode,
+  listAuthProfiles,
+  listOauthClients,
+  takeOauthCode,
+  updateAuthProfile,
+} from "./auth-repo.js";
 export {
   deleteMock,
   deleteProject,

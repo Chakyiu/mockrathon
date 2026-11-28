@@ -12,7 +12,9 @@ import { startSandbox, type Sandbox } from "../sandbox/client.js";
 import { scriptLimits } from "../sandbox/limits.js";
 import { shapeScriptResult } from "../sandbox/result.js";
 import { assetFile, resolveRuntime, type RuntimeOptions } from "../runtime.js";
+import { checkMockAuth } from "./auth.js";
 import { bagOf, parseIngressPath, pathParams, pickMock } from "./match.js";
+import { handleOauth } from "./oauth.js";
 
 const MAX_DELAY_MS = 60_000;
 const METHODS = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const;
@@ -26,7 +28,7 @@ export function createIngress(db: AppDatabase, loggerOrOptions: boolean | Runtim
   app.addHook("onClose", async () => {
     await sandbox.stop();
   });
-  // shortcut: bodies above the 5 MiB hard cap are rejected with 413. Auth and request logs are later milestones.
+  // shortcut: bodies above the 5 MiB hard cap are rejected with 413. Request logs are M6.
   app.removeAllContentTypeParsers();
   app.addContentTypeParser(
     "*",
@@ -65,14 +67,20 @@ async function handle(
   reply: FastifyReply,
 ) {
   const target = parseIngressPath(request.url);
-  if (target === null || isReserved(target.path)) {
+  if (target === null) {
+    return unmatched(reply);
+  }
+  const captured = capturedBody(request.body);
+  if (isOauthPath(target.path)) {
+    return handleOauth(db, request, reply, target.slug, target.path, captured?.bytes);
+  }
+  if (isReserved(target.path)) {
     return unmatched(reply);
   }
   const project = await getProjectBySlug(db.orm, target.slug);
   if (project === undefined) {
     return unmatched(reply);
   }
-  const captured = capturedBody(request.body);
   const truncated = captured?.truncated ?? false;
   const candidates = await listMatchCandidates(db.orm, project.id);
   const mock = pickMock(candidates, request.method, target.path, {
@@ -83,6 +91,10 @@ async function handle(
   });
   if (mock === undefined) {
     return unmatched(reply);
+  }
+  const auth = await checkMockAuth(db, project.id, mock, request, captured?.bytes ?? Buffer.alloc(0));
+  if (!auth.ok) {
+    return authRejected(reply, mock.id, auth);
   }
   if (mock.response_mode === "script") {
     return respondWithScript(sandbox, project, mock, request, target.path, captured, reply);
@@ -223,6 +235,21 @@ function scriptFailed(reply: FastifyReply, mockId: string) {
     .send({ error: "script_failed" });
 }
 
+function authRejected(
+  reply: FastifyReply,
+  mockId: string,
+  decision: { status: number; error: string; challenge?: string },
+) {
+  reply
+    .code(decision.status)
+    .header("X-Mockrathon-Matched", "yes")
+    .header("X-Mockrathon-Mock-Id", mockId);
+  if (decision.challenge !== undefined) {
+    reply.header("WWW-Authenticate", decision.challenge);
+  }
+  return reply.send({ error: decision.error });
+}
+
 function unmatched(reply: FastifyReply) {
   return reply
     .code(404)
@@ -249,6 +276,10 @@ function defaultContentType(kind: string): string | undefined {
     return "text/plain";
   }
   return undefined;
+}
+
+function isOauthPath(path: string): boolean {
+  return path === "/.mockrathon/oauth/authorize" || path === "/.mockrathon/oauth/token";
 }
 
 function isReserved(path: string): boolean {
