@@ -1,0 +1,26 @@
+# Portainer → Stacks → Add stack. Paste this file, or point Git deploy at it.
+# The web editor has no build context, so this stack pulls the published image.
+services:
+  app:
+    image: ghcr.io/chakyiu/mockrathon:latest
+    restart: unless-stopped
+    environment:
+      MOCKRATHON_DATA_DIR: /data
+      DATABASE_URL: sqlite:///data/mockrathon.db
+      NODE_OPTIONS: --no-node-snapshot
+      MOCKRATHON_BOOTSTRAP_EMAIL: ${MOCKRATHON_BOOTSTRAP_EMAIL:-}
+      MOCKRATHON_BOOTSTRAP_PASSWORD: ${MOCKRATHON_BOOTSTRAP_PASSWORD:-}
+    volumes:
+      - mockrathon-data:/data
+    ports:
+      - "8080:8080"
+      - "8088:8088"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8088/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  mockrathon-data:

@@ -41,6 +41,22 @@ docker pull ghcr.io/chakyiu/mockrathon:latest
 
 The image listens on the same ports as above and stores SQLite under `/data`. Mount a volume there. The published image is `linux/amd64`. `docker compose up --build` still builds from a local checkout.
 
+## Portainer
+
+Use `docker-compose.portainer.yml` under **Stacks → Add stack**. It runs one container from `ghcr.io/chakyiu/mockrathon:latest` and keeps SQLite on a named volume. Deploy it on a standalone Docker environment (one replica). The image is `linux/amd64`.
+
+**Web editor:** paste the file. **Git repository:** `https://github.com/Chakyiu/mockrathon`, branch `main`, compose path `docker-compose.portainer.yml`. The repo is private, so the Git credential must be able to read it. Before the first deploy, add a registry for `ghcr.io` (GitHub username and a PAT with `read:packages`) under Portainer → Registries. The same login as `docker login ghcr.io` above.
+
+| | |
+| --- | --- |
+| Builder | `http://<docker-host>:8088` (host 8088 → container 8088). `GET /health` returns `{"status":"ok"}`. |
+| Mock traffic | `http://<docker-host>:8080/p/<slug>/...` (host 8080 → container 8080). |
+| Volume | `mockrathon-data` mounted at `/data` (database `mockrathon.db` and uploaded assets). Portainer lists it as `<stack>_mockrathon-data`. |
+| Env in the file | `MOCKRATHON_DATA_DIR=/data`, `DATABASE_URL=sqlite:///data/mockrathon.db`, `NODE_OPTIONS=--no-node-snapshot`. |
+| Optional stack env | `MOCKRATHON_BOOTSTRAP_EMAIL` and `MOCKRATHON_BOOTSTRAP_PASSWORD` (at least 12 characters). Set both as stack environment variables to create the first admin when the database has no users. Leave them unset to use the browser setup form. |
+
+The published ports listen on the Docker host, so another machine on the LAN can open the builder. Edit the left-hand port numbers in the compose file when 8080 or 8088 is already in use. The builder still displays the ingress origin as `http://127.0.0.1:8080`; call mocks on the host address above.
+
 ## Create a mock
 
 Sign in through the browser, or create a management key under Admin and send it as `Authorization: Bearer mr_...`.

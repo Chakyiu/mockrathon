@@ -33,7 +33,7 @@ Threat model: anyone who can save a script can already operate the server. The s
 | 8080 | `MOCKRATHON_INGRESS_PORT` | Mock traffic only. No admin routes. |
 | 8088 | `MOCKRATHON_CONTROL_PORT` | Session API, static SPA, inspector WebSocket. |
 
-Both bind to loopback in the default Compose file. The operator publishes them when they want the machine reachable on the LAN. TLS is a reverse proxy in front of these ports, not a feature of the app.
+Both bind to loopback in the default Compose file. `docker-compose.portainer.yml` is the stack to paste or Git-deploy in Portainer: it pulls the published image and publishes 8080 and 8088 on the host. TLS is a reverse proxy in front of these ports, not a feature of the app.
 
 ```yaml
 services:
