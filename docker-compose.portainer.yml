@@ -21,6 +21,26 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+  mcp:
+    image: ghcr.io/chakyiu/mockrathon-mcp:latest
+    restart: unless-stopped
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8090
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:-}
+      MOCKRATHON_CONTROL_URL: http://app:8088
+      MOCKRATHON_INGRESS_URL: http://app:8080
+      MOCKRATHON_API_KEY: ${MOCKRATHON_API_KEY:-}
+    depends_on:
+      - app
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   mockrathon-data:
