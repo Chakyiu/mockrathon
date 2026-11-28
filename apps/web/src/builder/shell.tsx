@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Me, Project } from "../api";
 import { roleLabel } from "../admin/portal";
 import { useLeave } from "../leave";
@@ -39,7 +39,37 @@ export function Shell({
 }) {
   const leave = useLeave();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
   const base = `${origin}/p/${project.slug}`;
+  useEffect(() => {
+    setCopied(false);
+    return () => {
+      if (copyTimer.current !== null) {
+        window.clearTimeout(copyTimer.current);
+      }
+    };
+  }, [base]);
+  function copyBase(): void {
+    void navigator.clipboard.writeText(base).then(
+      () => {
+        setCopied(true);
+        if (copyTimer.current !== null) {
+          window.clearTimeout(copyTimer.current);
+        }
+        copyTimer.current = window.setTimeout(() => setCopied(false), 1500);
+      },
+      () => undefined,
+    );
+  }
+  function closeAccount(event: KeyboardEvent<HTMLDetailsElement>): void {
+    if (event.key !== "Escape" || !event.currentTarget.open) {
+      return;
+    }
+    event.preventDefault();
+    event.currentTarget.open = false;
+    event.currentTarget.querySelector("summary")?.focus();
+  }
   const role = me.memberships.find((item) => item.project_id === project.id)?.role;
   const canAdmin = me.is_system_admin || me.memberships.some((item) => item.role === "owner" || item.role === "admin");
   const adminHref = me.is_system_admin ? "/admin/people" : "/admin/workspaces";
@@ -57,8 +87,7 @@ export function Shell({
         >
           Mockrathon
         </a>
-        <label className="switcher">
-          <span className="sr">Workspace</span>
+        <div className="workspace">
           <select
             aria-label="Workspace"
             value={project.id}
@@ -76,25 +105,21 @@ export function Shell({
               </option>
             ))}
           </select>
-        </label>
-        <button type="button" className="quiet" onClick={() => leave(onCreate)}>
-          New workspace
-        </button>
-        <p className="base">
-          <span className="sr">Base URL</span>
+          <button type="button" aria-label="New workspace" onClick={() => leave(onCreate)}>
+            New
+          </button>
+        </div>
+        <div className="url">
           <span className="mono" data-testid="base-url">
             {base}
           </span>
-          <button
-            type="button"
-            className="quiet"
-            onClick={() => {
-              void navigator.clipboard.writeText(base);
-            }}
-          >
-            Copy
+          <button type="button" aria-label={copied ? "Copied base URL" : "Copy base URL"} onClick={copyBase}>
+            {copied ? "Copied" : "Copy"}
           </button>
-        </p>
+        </div>
+        <span className="sr" role="status">
+          {copied ? "Copied base URL" : ""}
+        </span>
         <a
           className="live"
           href={`/w/${project.id}/inspector`}
@@ -103,9 +128,10 @@ export function Shell({
             open(`/w/${project.id}/inspector`);
           }}
         >
+          <i aria-hidden="true" />
           Live
         </a>
-        <details className="account">
+        <details className="account" onKeyDown={closeAccount}>
           <summary>{me.display_name}</summary>
           <div className="account-panel">
             <p>{role ? roleLabel(role) : me.is_system_admin ? "System admin" : "Signed in"}</p>
