@@ -7,6 +7,7 @@ import type { Schema } from "./schema.js";
 
 export type {
   AssetsTable,
+  AuditLogsTable,
   AuthProfilesTable,
   FoldersTable,
   MocksTable,
@@ -69,6 +70,13 @@ export {
   takeOauthCode,
   updateAuthProfile,
 } from "./auth-repo.js";
+export {
+  insertAudit,
+  listAuditLogs,
+  summarizeRequests,
+  type AuditQuery,
+  type RequestSummary,
+} from "./observe.js";
 export {
   deleteAsset,
   deleteFolder,

@@ -6,6 +6,7 @@ import { EndpointsPage } from "./builder/endpoints";
 import { FilesPage } from "./builder/files";
 import { LaterPage } from "./builder/later";
 import { SettingsPage } from "./builder/settings";
+import { TransferPage } from "./builder/transfer";
 import { Shell } from "./builder/shell";
 import { Dialog } from "./dialog";
 import { LeaveProvider } from "./leave";
@@ -118,6 +119,18 @@ export function App() {
 
   function remember(project: Project): void {
     store(project);
+    setMe((current) => {
+      if (current === null || current === undefined) {
+        return current;
+      }
+      if (current.memberships.some((item) => item.project_id === project.id)) {
+        return current;
+      }
+      return {
+        ...current,
+        memberships: [...current.memberships, { project_id: project.id, role: "owner" }],
+      };
+    });
     setCreating(false);
     go(`/w/${project.id}/endpoints`);
   }
@@ -225,7 +238,12 @@ export function App() {
             body={`The request log is not available yet. Calls to ${origin}/p/${project.slug} are still served.`}
           />
         ) : route.section === "transfer" ? (
-          <LaterPage title="Import / export" body="OpenAPI import and workspace export are not available yet." />
+          <TransferPage
+            project={project}
+            me={me}
+            onOpenEndpoints={() => go(`/w/${project.id}/endpoints`)}
+            onImported={remember}
+          />
         ) : (
           <EndpointsPage
             key={project.id}

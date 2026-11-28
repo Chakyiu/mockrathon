@@ -9,6 +9,17 @@ export interface AssetsTable {
   created_at: number;
 }
 
+export interface AuditLogsTable {
+  id: string;
+  actor_user_id: string | null;
+  project_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata_json: string | null;
+  created_at: number;
+}
+
 export interface FoldersTable {
   id: string;
   project_id: string;
@@ -151,6 +162,7 @@ export interface MocksTable {
 
 export interface Schema {
   assets: AssetsTable;
+  audit_logs: AuditLogsTable;
   auth_profiles: AuthProfilesTable;
   folders: FoldersTable;
   mocks: MocksTable;

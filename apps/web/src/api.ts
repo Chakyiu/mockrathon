@@ -72,6 +72,45 @@ export type InstallSettings = {
 
 export type Runtime = { ingress_origin: string };
 
+export type OpenApiImport = {
+  created: { id: string; method: string; path_template: string; name: string; folder: string | null }[];
+  skipped: { method: string; path: string; reason: string }[];
+  suggestions: { name: string; type: string; scheme?: string; in?: string; parameter?: string }[];
+};
+
+export type WorkspaceImport = {
+  project: Project;
+  created_mocks: number;
+  skipped: { entity: string; name: string; reason: string }[];
+  oauth_clients_omitted: number;
+};
+
+export type AuditEvent = {
+  id: string;
+  actor_user_id: string | null;
+  actor_display_name: string | null;
+  project_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata: unknown;
+  created_at: number;
+};
+
+export type MetricsSummary = {
+  window: "24h";
+  since: number;
+  count: number;
+  matched: number;
+  unmatched: number;
+  match_rate: number | null;
+  mean_duration_ms: number | null;
+  status_class: { "2xx": number; "3xx": number; "4xx": number; "5xx": number; other: number };
+  script_stops: number;
+  workspaces: number;
+  busiest: { method: string; path: string; project_id: string; project_name: string; count: number }[];
+};
+
 async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (typeof init?.body === "string" && !headers.has("content-type")) {
@@ -186,4 +225,55 @@ export const api = {
       method: "POST",
       body: JSON.stringify({}),
     }),
+  importOpenApi: (projectId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return send<OpenApiImport>(`/api/projects/${projectId}/import/openapi`, { method: "POST", body });
+  },
+  importWorkspace: (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return send<WorkspaceImport>("/api/projects/import", { method: "POST", body });
+  },
+  downloadExport: async (projectId: string, slug: string) => {
+    const response = await fetch(`/api/projects/${projectId}/export`, { credentials: "same-origin" });
+    if (!response.ok) {
+      const data = (await response.json().catch(() => null)) as { message?: unknown; error?: unknown } | null;
+      const error = typeof data?.error === "string" ? data.error : response.statusText;
+      const message = typeof data?.message === "string" ? data.message : error;
+      throw new ApiError(message, response.status, error);
+    }
+    const blob = await response.blob();
+    const match = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
+    const filename = match?.[1] ?? `${slug}.mockrathon.json`;
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  },
+  auditLogs: (query: { projectId?: string; actorId?: string; action?: string; from?: number; to?: number }) => {
+    const params = new URLSearchParams();
+    if (query.projectId) {
+      params.set("project_id", query.projectId);
+    }
+    if (query.actorId) {
+      params.set("actor_user_id", query.actorId);
+    }
+    if (query.action) {
+      params.set("action", query.action);
+    }
+    if (query.from !== undefined) {
+      params.set("from", String(query.from));
+    }
+    if (query.to !== undefined) {
+      params.set("to", String(query.to));
+    }
+    const queryString = params.toString();
+    return send<AuditEvent[]>(`/api/audit-logs${queryString === "" ? "" : `?${queryString}`}`);
+  },
+  metrics: () => send<MetricsSummary>("/api/metrics/summary"),
 };

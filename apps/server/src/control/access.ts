@@ -71,6 +71,9 @@ export function registerGuard(app: FastifyInstance, db: AppDatabase): void {
     }
     const projectId = project[1] ?? "";
     const rest = project[2] ?? "";
+    if (projectId === "import" && rest === "") {
+      return;
+    }
     const decision = await allowProject(db, actor, projectId, actionFor(request.method, rest));
     if (decision === "missing") {
       return reply.code(404).send({ error: "not_found" });
@@ -184,6 +187,9 @@ function actionFor(method: string, rest: string): Action {
   }
   if (rest === "api-keys" || rest.startsWith("api-keys/")) {
     return "keys";
+  }
+  if (rest === "export" || rest === "import/openapi") {
+    return "settings";
   }
   if (rest === "" && method === "PATCH") {
     return "settings";

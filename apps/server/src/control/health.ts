@@ -10,6 +10,7 @@ import { registerAssetRoutes } from "./assets.js";
 import { registerFolderRoutes } from "./folders.js";
 import { registerLogRoutes } from "./logs.js";
 import { registerProjectRoutes } from "./resources.js";
+import { registerTransferRoutes } from "./transfer.js";
 import { registerWeb } from "./web.js";
 
 export function createControl(db: AppDatabase, loggerOrOptions: boolean | RuntimeOptions = false) {
@@ -36,6 +37,7 @@ export function createControl(db: AppDatabase, loggerOrOptions: boolean | Runtim
   registerAuthRoutes(app, db);
   registerAssetRoutes(app, db, dataDir);
   registerFolderRoutes(app, db);
+  registerTransferRoutes(app, db, dataDir);
   registerWeb(app);
   return app;
 }
