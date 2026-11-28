@@ -1,0 +1,11 @@
+{
+  "name": "@mockrathon/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mockrathon/db": "workspace:*",
+    "@mockrathon/shared": "workspace:*",
+    "fastify": "5.12.8"
+  }
+}
