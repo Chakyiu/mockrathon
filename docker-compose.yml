@@ -3,7 +3,13 @@ services:
     build: .
     environment:
       MOCKRATHON_DATA_DIR: /data
-      DATABASE_URL: sqlite:///data/mockrathon.db
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///data/mockrathon.db}
+      # The postgres profile is on when this name resolves. The app then uses
+      # Postgres instead of the default SQLite file.
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-mockrathon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mockrathon}
+      POSTGRES_DB: ${POSTGRES_DB:-mockrathon}
       NODE_OPTIONS: --no-node-snapshot
       MOCKRATHON_BOOTSTRAP_EMAIL: ${MOCKRATHON_BOOTSTRAP_EMAIL:-}
       MOCKRATHON_BOOTSTRAP_PASSWORD: ${MOCKRATHON_BOOTSTRAP_PASSWORD:-}
@@ -15,5 +21,19 @@ services:
   postgres:
     profiles: ["postgres"]
     image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mockrathon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mockrathon}
+      POSTGRES_DB: ${POSTGRES_DB:-mockrathon}
+    volumes:
+      - mockrathon-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mockrathon} -d ${POSTGRES_DB:-mockrathon}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    ports:
+      - "127.0.0.1:54329:5432"
 volumes:
   mockrathon-data:
+  mockrathon-pg:

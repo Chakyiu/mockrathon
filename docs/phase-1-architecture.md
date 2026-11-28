@@ -42,6 +42,10 @@ services:
     environment:
       MOCKRATHON_DATA_DIR: /data
       DATABASE_URL: sqlite:///data/mockrathon.db
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: mockrathon
+      POSTGRES_PASSWORD: mockrathon
+      POSTGRES_DB: mockrathon
       NODE_OPTIONS: --no-node-snapshot
     volumes:
       - mockrathon-data:/data
@@ -51,11 +55,18 @@ services:
   postgres:
     profiles: ["postgres"]
     image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mockrathon
+      POSTGRES_PASSWORD: mockrathon
+      POSTGRES_DB: mockrathon
+    volumes:
+      - mockrathon-pg:/var/lib/postgresql/data
 volumes:
   mockrathon-data:
+  mockrathon-pg:
 ```
 
-With the Postgres profile, `DATABASE_URL` is `postgres://...` and the SQLite file is unused. Asset bytes stay on the volume either way, under `/data/assets/{projectId}/{assetId}`.
+`docker compose --profile postgres up` starts Postgres 17. When `POSTGRES_HOST` resolves, and `DATABASE_URL` is unset or left at `sqlite:///data/mockrathon.db`, the process opens `postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB` and does not create the SQLite file. Without the profile the name does not resolve, so `docker compose up` stays on SQLite. Asset bytes stay on the volume either way, under `/data/assets/{projectId}/{assetId}`.
 
 Contributor loop is the same image (`docker compose up`) plus a bind mount for TypeScript when developing. A host `pnpm dev` is optional and is not the supported path on machines that cannot build the `isolated-vm` native addon. Milestones before the sandbox do not load that addon.
 
@@ -281,7 +292,7 @@ Project roles are `owner`, `admin`, `editor`, `viewer`. The creator is `owner`. 
 
 ## Database schema
 
-One SQL script is applied to both databases. Allowed column types are `TEXT` and `INTEGER` only. Primary keys are UUID strings from `crypto.randomUUID()`. JSON documents are `TEXT`. Booleans are `INTEGER` 0 or 1. Timestamps are Unix milliseconds. No `BOOLEAN`, `JSONB`, `UUID`, `ENUM`, `SERIAL`, or database-specific JSON operators. Application code parses JSON.
+One SQL script is applied to both databases. Allowed column types are `TEXT`, `INTEGER`, and `BIGINT`. Primary keys are UUID strings from `crypto.randomUUID()`. JSON documents are `TEXT`. Booleans are `INTEGER` 0 or 1. Timestamps are Unix milliseconds stored as `BIGINT`: PostgreSQL `INTEGER` is 32-bit and cannot hold them, and SQLite stores `BIGINT` as an integer. No `BOOLEAN`, `JSONB`, `UUID`, `ENUM`, `SERIAL`, or database-specific JSON operators. Application code parses JSON.
 
 Partial unique indexes are used once, and both SQLite and PostgreSQL support them.
 
@@ -292,17 +303,17 @@ CREATE TABLE users (
   display_name TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   is_system_admin INTEGER NOT NULL DEFAULT 0,
-  disabled_at INTEGER,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  disabled_at BIGINT,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
-  expires_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
+  expires_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL
 );
 
 CREATE TABLE projects (
@@ -311,15 +322,15 @@ CREATE TABLE projects (
   slug TEXT NOT NULL UNIQUE,
   description TEXT,
   settings_json TEXT NOT NULL DEFAULT '{}',
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE project_members (
   project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   role TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
+  created_at BIGINT NOT NULL,
   PRIMARY KEY (project_id, user_id)
 );
 
@@ -330,9 +341,9 @@ CREATE TABLE platform_api_keys (
   name TEXT NOT NULL,
   key_prefix TEXT NOT NULL,
   key_hash TEXT NOT NULL UNIQUE,
-  created_at INTEGER NOT NULL,
-  last_used_at INTEGER,
-  revoked_at INTEGER
+  created_at BIGINT NOT NULL,
+  last_used_at BIGINT,
+  revoked_at BIGINT
 );
 
 CREATE TABLE folders (
@@ -341,8 +352,8 @@ CREATE TABLE folders (
   parent_id TEXT REFERENCES folders(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   position INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE assets (
@@ -353,7 +364,7 @@ CREATE TABLE assets (
   byte_size INTEGER NOT NULL,
   sha256 TEXT NOT NULL,
   storage_key TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at BIGINT NOT NULL
 );
 
 CREATE TABLE auth_profiles (
@@ -363,8 +374,8 @@ CREATE TABLE auth_profiles (
   name TEXT NOT NULL,
   kind TEXT NOT NULL,
   config_json TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE UNIQUE INDEX auth_profiles_one_project_default
@@ -393,8 +404,8 @@ CREATE TABLE mocks (
   script_source TEXT,
   auth_mode TEXT NOT NULL DEFAULT 'inherit',
   auth_profile_id TEXT REFERENCES auth_profiles(id) ON DELETE SET NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE INDEX mocks_project_method ON mocks(project_id, method);
@@ -405,7 +416,7 @@ CREATE TABLE oauth_clients (
   client_id TEXT NOT NULL,
   client_secret_hash TEXT NOT NULL,
   redirect_uris_json TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
+  created_at BIGINT NOT NULL,
   UNIQUE (project_id, client_id)
 );
 
@@ -417,15 +428,15 @@ CREATE TABLE oauth_codes (
   scope TEXT NOT NULL,
   code_challenge TEXT,
   code_challenge_method TEXT,
-  expires_at INTEGER NOT NULL,
-  consumed_at INTEGER
+  expires_at BIGINT NOT NULL,
+  consumed_at BIGINT
 );
 
 CREATE TABLE request_logs (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   mock_id TEXT,
-  received_at INTEGER NOT NULL,
+  received_at BIGINT NOT NULL,
   method TEXT NOT NULL,
   path TEXT NOT NULL,
   query_json TEXT,
@@ -449,7 +460,7 @@ CREATE TABLE audit_logs (
   entity_type TEXT NOT NULL,
   entity_id TEXT,
   metadata_json TEXT,
-  created_at INTEGER NOT NULL
+  created_at BIGINT NOT NULL
 );
 
 CREATE INDEX audit_logs_project_time ON audit_logs(project_id, created_at);
@@ -457,7 +468,7 @@ CREATE INDEX audit_logs_project_time ON audit_logs(project_id, created_at);
 CREATE TABLE settings (
   key TEXT PRIMARY KEY,
   value_json TEXT NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at BIGINT NOT NULL
 );
 ```
 

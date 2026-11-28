@@ -19,7 +19,21 @@ The app listens on two ports, published on loopback:
 
 SQLite is the file `/data/mockrathon.db` on the `mockrathon-data` volume. A mock with `"response_mode": "script"` runs `function handle(request)` in a child process. The default limit is 250 ms and 16 MB; project settings `script_timeout_ms` and `script_memory_mb` can raise that up to 2000 ms and 64 MB. A timeout, thrown error, or memory abort is HTTP 500 `{"error":"script_failed"}` with `X-Mockrathon-Script-Error: 1`, and the process keeps serving.
 
-The Mock Builder is served on the control port: open `http://127.0.0.1:8088`. The first visit creates the install (name, email, a password of at least 12 characters, and a workspace). Later visits sign in. The session cookie lasts 14 days. Set `MOCKRATHON_BOOTSTRAP_EMAIL` and `MOCKRATHON_BOOTSTRAP_PASSWORD` to create that admin when the database has no users. Admin covers people, fixed project roles (owner, admin, editor, viewer), management keys, and install limits. A platform API key authorizes the control API as `Authorization: Bearer mr_...`. Each ingress call is stored on that project. `GET /api/projects/:projectId/request-logs` lists them newest first (`limit`, `cursor`), and `GET /ws/projects/:projectId/traffic` tails new calls. Stored headers omit `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, and `X-Api-Key`, plus the project's configured API-key header or query name. Logs older than 14 days are deleted hourly; a project's `request_log_retention_days` setting overrides that. OpenAPI import and Postgres are later milestones.
+The Mock Builder is served on the control port: open `http://127.0.0.1:8088`. The first visit creates the install (name, email, a password of at least 12 characters, and a workspace). Later visits sign in. The session cookie lasts 14 days. Set `MOCKRATHON_BOOTSTRAP_EMAIL` and `MOCKRATHON_BOOTSTRAP_PASSWORD` to create that admin when the database has no users. Admin covers people, fixed project roles (owner, admin, editor, viewer), management keys, and install limits. A platform API key authorizes the control API as `Authorization: Bearer mr_...`. Each ingress call is stored on that project. `GET /api/projects/:projectId/request-logs` lists them newest first (`limit`, `cursor`), and `GET /ws/projects/:projectId/traffic` tails new calls. Stored headers omit `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, and `X-Api-Key`, plus the project's configured API-key header or query name. Logs older than 14 days are deleted hourly; a project's `request_log_retention_days` setting overrides that.
+
+### Postgres
+
+```bash
+docker compose --profile postgres up --build
+```
+
+Postgres 17 starts only with that profile. The Compose file still sets `DATABASE_URL` to the SQLite file. When `POSTGRES_HOST` (`postgres` on the Compose network) resolves, the process uses `postgres://mockrathon:mockrathon@postgres:5432/mockrathon` and does not create the SQLite file. Uploaded assets stay on `mockrathon-data`. Postgres data is the `mockrathon-pg` volume, and the database is published on `127.0.0.1:54329`.
+
+```bash
+MOCKRATHON_TEST_POSTGRES_URL=postgres://mockrathon:mockrathon@127.0.0.1:54329/mockrathon pnpm test
+```
+
+The password is the local default `mockrathon`. Change `POSTGRES_PASSWORD` if port 54329 is reachable beyond this machine.
 
 ## Builder
 
@@ -43,7 +57,7 @@ The image listens on the same ports as above and stores SQLite under `/data`. Mo
 
 ## Portainer
 
-Use `docker-compose.portainer.yml` under **Stacks → Add stack**. It runs one container from `ghcr.io/chakyiu/mockrathon:latest` and keeps SQLite on a named volume. Deploy it on a standalone Docker environment (one replica). The image is `linux/amd64`.
+Use `docker-compose.portainer.yml` under **Stacks → Add stack**. It runs one container from `ghcr.io/chakyiu/mockrathon:latest` and keeps SQLite on a named volume. The Postgres profile is in `docker-compose.yml`, not this stack. Deploy it on a standalone Docker environment (one replica). The image is `linux/amd64`.
 
 **Web editor:** paste the file. **Git repository:** `https://github.com/Chakyiu/mockrathon`, branch `main`, compose path `docker-compose.portainer.yml`. The repo is private, so the Git credential must be able to read it. Before the first deploy, add a registry for `ghcr.io` (GitHub username and a PAT with `read:packages`) under Portainer → Registries. The same login as `docker login ghcr.io` above.
 

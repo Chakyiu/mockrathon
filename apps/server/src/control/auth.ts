@@ -314,7 +314,11 @@ function isUnique(error: unknown): boolean {
     seen.add(current);
     if ("code" in current) {
       const code = (current as { code: unknown }).code;
-      if (code === "SQLITE_CONSTRAINT_UNIQUE" || code === "SQLITE_CONSTRAINT") {
+      if (
+        code === "SQLITE_CONSTRAINT_UNIQUE" ||
+        code === "SQLITE_CONSTRAINT" ||
+        code === "23505"
+      ) {
         return true;
       }
     }
