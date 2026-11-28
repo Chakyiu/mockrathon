@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockrathon — Inspector</title>
+<style>
+  :root {
+    --paper: #F3F0E8;
+    --paper-2: #E7E1D4;
+    --raised: #FBF9F4;
+    --ink: #1F1A14;
+    --muted: #5E584E;
+    --line: #D9D2C4;
+    --copper: #8F3E0C;
+    --on-copper: #FFF8F3;
+    --clay: #8C2F24;
+    --well: #1C1916;
+    --well-text: #E8E2D6;
+    --well-string: #E2B57A;
+    --flash: #F3E2D2;
+    --sans: "Segoe UI", "Segoe UI Variable Text", "Helvetica Neue", sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); font-size: 13px; line-height: 1.45; color: var(--ink); background: var(--paper); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+  .preview { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; background: var(--ink); color: var(--paper); }
+  .preview span { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .preview button { background: transparent; color: var(--paper); border: 1px solid #5c554c; min-height: 32px; padding: 0 10px; border-radius: 4px; }
+  .preview button[aria-pressed="true"] { background: var(--copper); border-color: var(--copper); }
+  .preview .note { text-transform: none; letter-spacing: 0; opacity: 0.8; margin-left: auto; }
+  header { height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--raised); border-bottom: 1px solid var(--line); }
+  .mark { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; font-weight: 600; font-size: 16px; }
+  .mark i { width: 12px; height: 12px; background: var(--copper); display: block; }
+  .ghost { min-height: 32px; border-radius: 4px; border: 1px solid var(--line); background: var(--raised); padding: 0 10px; }
+  .url { font-family: var(--mono); font-size: 12px; }
+  .spacer { flex: 1; }
+  .live { color: var(--copper); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .live b { width: 8px; height: 8px; border-radius: 50%; background: var(--copper); display: block; }
+  .shell { display: flex; min-height: calc(100vh - 100px); }
+  nav { width: 196px; flex: none; border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; }
+  nav a { text-decoration: none; color: inherit; min-height: 32px; display: flex; align-items: center; padding: 0 10px; border-radius: 4px; }
+  nav a[aria-current="page"] { background: var(--paper-2); font-weight: 600; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--raised); }
+  .toolbar { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .toolbar input, .toolbar select { min-height: 32px; border: 1px solid var(--line); border-radius: 2px; background: var(--paper); padding: 0 8px; }
+  .banner { display: none; margin: 0; padding: 12px 16px; background: #F3E2D2; }
+  .app[data-state="paused"] .banner-paused,
+  .app[data-state="disconnected"] .banner-disconnected,
+  .app[data-state="reconnecting"] .banner-reconnecting { display: block; }
+  .layout { display: flex; flex: 1; min-height: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 0 8px; height: 32px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  td.mono, th.mono { font-family: var(--mono); font-size: 12px; }
+  tbody tr { cursor: pointer; }
+  tbody tr[aria-selected="true"] { background: var(--paper-2); }
+  tbody tr.flash { background: var(--flash); }
+  .list-wrap { flex: 1; min-width: 0; overflow: auto; }
+  .detail { width: 420px; flex: none; border-left: 1px solid var(--line); padding: 16px; overflow: auto; }
+  .detail h2 { margin: 16px 0 8px; font-size: 16px; }
+  .detail h2:first-child { margin-top: 0; }
+  .well { background: var(--well); color: var(--well-text); border-radius: 2px; padding: 16px; font-family: var(--mono); font-size: 13px; line-height: 1.5; overflow: auto; }
+  .well .str { color: var(--well-string); }
+  .clay { color: var(--clay); }
+  .empty { display: none; padding: 48px 24px; }
+  .empty h2 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+  .app[data-state="empty"] .layout, .app[data-state="cleared"] .layout { display: none; }
+  .app[data-state="empty"] .empty, .app[data-state="cleared"] .cleared { display: block; }
+  .cleared { display: none; padding: 48px 24px; }
+  .cleared h2 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+  .primary { min-height: 36px; border-radius: 4px; border: 1px solid var(--copper); background: var(--copper); color: var(--on-copper); padding: 0 12px; }
+  @media (max-width: 1100px) {
+    nav { display: none; }
+    .layout { flex-direction: column; }
+    .detail { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+    .primary, .ghost { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    tr.flash { background: var(--paper-2); }
+  }
+</style>
+</head>
+<body>
+<div class="preview" role="region" aria-label="Design preview">
+  <span>Preview</span>
+  <button type="button" data-state="live" aria-pressed="true">Live</button>
+  <button type="button" data-state="paused">Paused</button>
+  <button type="button" data-state="disconnected">Disconnected</button>
+  <button type="button" data-state="reconnecting">Reconnecting</button>
+  <button type="button" data-state="empty">Empty</button>
+  <span class="note">Caller traffic for one workspace. Install changes stay in the admin audit log.</span>
+</div>
+<div class="app" id="app" data-state="live">
+  <header>
+    <a class="mark" href="builder.html"><i aria-hidden="true"></i> Mockrathon</a>
+    <button type="button" class="ghost">Northwind Billing</button>
+    <span class="ghost url">http://127.0.0.1:4010 <button type="button" id="copy-url" style="border:0;background:transparent;min-height:32px;">Copy</button></span>
+    <span class="spacer"></span>
+    <span class="live" id="live-label"><b aria-hidden="true"></b> <span id="live-text">Live · 12</span></span>
+    <a class="ghost" href="admin.html" style="display:inline-flex;align-items:center;text-decoration:none;">Local owner · Admin</a>
+  </header>
+  <div class="shell">
+    <nav aria-label="Workspace">
+      <a href="builder.html">Endpoints</a>
+      <a href="inspector.html" aria-current="page">Inspector</a>
+      <a href="builder.html">Auth profiles</a>
+      <a href="builder.html">Files</a>
+      <a href="builder.html">Import / export</a>
+      <a href="builder.html">Workspace</a>
+    </nav>
+    <main>
+      <div class="toolbar">
+        <input type="search" aria-label="Search requests" placeholder="Search path">
+        <select aria-label="Method"><option>Any method</option><option>GET</option><option>POST</option></select>
+        <select aria-label="Status class"><option>Any status</option><option>2xx</option><option>4xx</option><option>5xx</option></select>
+        <select aria-label="Match"><option>Any match</option><option>Matched</option><option>Unmatched</option></select>
+        <span class="spacer"></span>
+        <button type="button" class="ghost" id="pause">Pause</button>
+        <button type="button" class="ghost" id="clear">Clear</button>
+      </div>
+      <p class="banner banner-paused" role="status">Paused. 4 since you paused. Recording continues.</p>
+      <p class="banner banner-disconnected" role="status">The inspector lost its connection. Calls are still being recorded. <button type="button" class="ghost" id="reconnect">Reconnect</button></p>
+      <p class="banner banner-reconnecting" role="status">Reconnecting. Calls are still being recorded.</p>
+      <div class="layout">
+        <div class="list-wrap" id="list-wrap" tabindex="0" aria-label="Requests">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Method</th><th>Path</th><th>Status</th><th>Match</th><th>ms</th></tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <aside class="detail" id="detail"></aside>
+      </div>
+      <div class="empty">
+        <h2>Nothing has called Northwind Billing yet.</h2>
+        <p>Point a client at http://127.0.0.1:4010.</p>
+      </div>
+      <div class="cleared">
+        <h2>The visible log is clear.</h2>
+        <p>Recorded calls stay until log retention deletes them.</p>
+      </div>
+      <p id="live-region" class="help" style="position:absolute;left:-999px;" aria-live="polite"></p>
+    </main>
+  </div>
+</div>
+<dialog id="clear-dialog" style="border:1px solid #D9D2C4;border-radius:4px;padding:24px;background:#FBF9F4;width:480px;">
+  <h2 style="margin-top:0;font-size:16px;">Clear the visible log?</h2>
+  <p>Clear the visible log for Northwind Billing? Recorded calls stay until log retention deletes them.</p>
+  <div style="display:flex;justify-content:flex-end;gap:8px;">
+    <button type="button" class="ghost" id="clear-cancel">Cancel</button>
+    <button type="button" class="ghost" id="clear-confirm">Clear log</button>
+  </div>
+</dialog>
+<script>
+(function () {
+  var rows = [
+    { time: "10:14:02", method: "POST", path: "/v1/invoices/inv_1042/pay", status: "200", match: "Matched", ms: "42",
+      why: "Matched case “Card approved”. Body outcome equals approved. Header Idempotency-Key is present.",
+      req: '{\n  "outcome": "approved",\n  "method": "card"\n}',
+      res: '{\n  "id": "inv_1042",\n  "status": "paid"\n}',
+      create: false },
+    { time: "10:13:58", method: "GET", path: "/v1/customers/cus_9", status: "200", match: "Matched", ms: "12",
+      why: "Matched case “Otherwise”. No earlier case on GET /v1/customers/:customerId.",
+      req: "(no body)", res: '{\n  "id": "cus_9",\n  "name": "Harbor Goods"\n}', create: false },
+    { time: "10:13:51", method: "GET", path: "/v1/reports/daily", status: "404", match: "Unmatched", ms: "6",
+      why: "No endpoint matched GET /v1/reports/daily.",
+      req: "(no body)", res: '{\n  "error": "no_route"\n}', create: true },
+    { time: "10:13:40", method: "GET", path: "/v1/invoices/inv_1042/pdf", status: "200", match: "Matched", ms: "80",
+      why: "Matched case “Otherwise”. Body is invoice-1042.pdf.",
+      req: "(no body)", res: "application/pdf · 186 KB", create: false },
+    { time: "10:12:11", method: "POST", path: "/oauth/token", status: "200", match: "Matched", ms: "15",
+      why: "Matched case “Otherwise”. Script returned a bearer token.",
+      req: "grant_type=client_credentials", res: '{\n  "access_token": "sample",\n  "token_type": "bearer"\n}', create: false }
+  ];
+  var selected = 0;
+  var body = document.getElementById("rows");
+  var detail = document.getElementById("detail");
+
+  function renderDetail(row) {
+    var action = row.create ? '<p><a class="primary" style="display:inline-flex;align-items:center;text-decoration:none;" href="builder.html">Create endpoint from this request</a></p>' : "";
+    detail.innerHTML = "<h2>Request</h2><p>" + row.method + " " + row.path + "</p><pre class='well'>" + escapeHtml(row.req) + "</pre>" +
+      "<h2>Match</h2><p" + (row.match === "Unmatched" ? " class='clay'" : "") + ">" + escapeHtml(row.why) + "</p>" + action +
+      "<h2>Response</h2><pre class='well'>" + escapeHtml(row.res) + "</pre>";
+  }
+  function escapeHtml(value) {
+    return value.replace(/[&<>]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]; });
+  }
+  function renderRows() {
+    body.innerHTML = "";
+    rows.forEach(function (row, index) {
+      var tr = document.createElement("tr");
+      tr.setAttribute("aria-selected", index === selected ? "true" : "false");
+      if (index === 0 && document.getElementById("app").getAttribute("data-state") === "live" && !renderRows.seen) tr.className = "flash";
+      ["time", "method", "path", "status", "match", "ms"].forEach(function (key) {
+        var td = document.createElement("td");
+        td.textContent = row[key];
+        if (key !== "match") td.className = "mono";
+        if (key === "match" && row.match === "Unmatched") td.className = "clay";
+        tr.appendChild(td);
+      });
+      tr.addEventListener("click", function () { selected = index; renderRows(); });
+      body.appendChild(tr);
+    });
+    renderDetail(rows[selected]);
+    renderRows.seen = true;
+  }
+  function setState(state) {
+    document.getElementById("app").setAttribute("data-state", state);
+    document.querySelectorAll(".preview button").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-state") === state ? "true" : "false");
+    });
+    var text = { live: "Live · 12", paused: "Paused", disconnected: "Disconnected", reconnecting: "Reconnecting", empty: "Live · 0", cleared: "Live · 0" }[state];
+    document.getElementById("live-text").textContent = text;
+    document.getElementById("pause").textContent = state === "paused" ? "Resume" : "Pause";
+    renderRows();
+  }
+  document.querySelectorAll(".preview button").forEach(function (btn) {
+    btn.addEventListener("click", function () { setState(btn.getAttribute("data-state")); });
+  });
+  document.getElementById("pause").addEventListener("click", function () {
+    var current = document.getElementById("app").getAttribute("data-state");
+    setState(current === "paused" ? "live" : "paused");
+  });
+  document.getElementById("reconnect").addEventListener("click", function () { setState("live"); });
+  document.getElementById("clear").addEventListener("click", function () {
+    document.getElementById("clear-dialog").showModal();
+    document.getElementById("clear-cancel").focus();
+  });
+  document.getElementById("clear-cancel").addEventListener("click", function () { document.getElementById("clear-dialog").close(); });
+  document.getElementById("clear-confirm").addEventListener("click", function () {
+    document.getElementById("clear-dialog").close();
+    setState("cleared");
+    document.getElementById("live-region").textContent = "Visible log cleared.";
+  });
+  document.getElementById("list-wrap").addEventListener("keydown", function (event) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
+    event.preventDefault();
+    if (event.key === "ArrowDown") selected = Math.min(rows.length - 1, selected + 1);
+    if (event.key === "ArrowUp") selected = Math.max(0, selected - 1);
+    if (event.key === "Home") selected = 0;
+    if (event.key === "End") selected = rows.length - 1;
+    renderRows();
+  });
+  document.getElementById("copy-url").addEventListener("click", function () {
+    if (navigator.clipboard) navigator.clipboard.writeText("http://127.0.0.1:4010");
+    document.getElementById("live-region").textContent = "Copied base URL";
+  });
+  renderRows();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockrathon — Endpoint editor</title>
+<style>
+  :root {
+    --paper: #F3F0E8;
+    --paper-2: #E7E1D4;
+    --raised: #FBF9F4;
+    --ink: #1F1A14;
+    --muted: #5E584E;
+    --line: #D9D2C4;
+    --copper: #8F3E0C;
+    --on-copper: #FFF8F3;
+    --clay: #8C2F24;
+    --well: #1C1916;
+    --well-2: #28241E;
+    --well-text: #E8E2D6;
+    --well-muted: #A39B8E;
+    --well-string: #E2B57A;
+    --danger-bg: #F8EBE7;
+    --sans: "Segoe UI", "Segoe UI Variable Text", "Helvetica Neue", sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+  .skip {
+    position: absolute; left: 12px; top: -40px; background: var(--ink); color: var(--paper); padding: 8px 12px;
+  }
+  .skip:focus { top: 8px; z-index: 5; }
+  .preview {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 8px 16px; background: var(--ink); color: var(--paper);
+  }
+  .preview span { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .preview button {
+    background: transparent; color: var(--paper); border: 1px solid #5c554c;
+    min-height: 32px; padding: 0 10px; border-radius: 4px;
+  }
+  .preview button[aria-pressed="true"] { background: var(--copper); border-color: var(--copper); }
+  .preview .note { text-transform: none; letter-spacing: 0; opacity: 0.8; margin-left: auto; }
+  .app { min-height: calc(100% - 48px); display: flex; flex-direction: column; }
+  header {
+    height: 52px; display: flex; align-items: center; gap: 16px;
+    padding: 0 16px; background: var(--raised); border-bottom: 1px solid var(--line);
+  }
+  .mark { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; font-weight: 600; font-size: 16px; }
+  .mark i { width: 12px; height: 12px; background: var(--copper); display: block; }
+  .switcher, .url, .live, .account, .ghost, .primary, .menu-btn, .list-btn {
+    min-height: 32px; border-radius: 4px; border: 1px solid var(--line); background: var(--raised); padding: 0 10px;
+  }
+  .url { font-family: var(--mono); font-size: 12px; display: flex; align-items: center; gap: 8px; }
+  .url button, .live { border: 0; background: transparent; min-height: 32px; }
+  .live { color: var(--copper); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .live b { width: 8px; height: 8px; border-radius: 50%; background: var(--copper); display: block; }
+  header .spacer { flex: 1; }
+  .menu-btn, .list-btn { display: none; }
+  .shell { display: flex; flex: 1; min-height: 0; position: relative; }
+  nav {
+    width: 196px; flex: none; border-right: 1px solid var(--line); background: var(--paper); padding: 12px 8px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  nav button {
+    text-align: left; background: transparent; border: 0; border-radius: 4px; min-height: 32px; padding: 0 10px; color: var(--ink);
+  }
+  nav button[aria-current="page"] { background: var(--paper-2); font-weight: 600; }
+  .work { display: flex; flex: 1; min-width: 0; }
+  .list { width: 280px; flex: none; border-right: 1px solid var(--line); display: flex; flex-direction: column; background: var(--paper); }
+  .list-head, .identity, .cases, .tabs { display: flex; align-items: center; gap: 8px; }
+  .list-head { padding: 12px; gap: 8px; }
+  .list-head input { flex: 1; min-height: 32px; border: 1px solid var(--line); border-radius: 2px; background: var(--raised); padding: 0 8px; }
+  .group { margin: 8px 12px 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .route {
+    width: calc(100% - 16px); margin: 0 8px; text-align: left; border: 0; background: transparent;
+    min-height: 32px; border-radius: 4px; display: flex; gap: 8px; align-items: center; padding: 0 8px;
+  }
+  .route .method { font-family: var(--mono); font-size: 12px; width: 46px; flex: none; }
+  .route .path { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route[aria-current="true"] { background: var(--paper-2); }
+  .editor { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--raised); }
+  .identity { padding: 12px 16px; border-bottom: 1px solid var(--line); gap: 8px; }
+  .identity select, .identity .path-input {
+    min-height: 32px; border: 1px solid var(--line); border-radius: 2px; background: var(--paper); padding: 0 8px;
+  }
+  .path-input { flex: 1; font-family: var(--mono); min-width: 0; }
+  .identity .state { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .primary { background: transparent; }
+  .app[data-state="unsaved"] .primary,
+  .app[data-state="failed"] .primary,
+  .app[data-state="invalid"] .primary { background: var(--copper); color: var(--on-copper); border-color: var(--copper); }
+  .cases { padding: 8px 16px; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .cases button { min-height: 32px; border: 0; background: transparent; border-radius: 4px; padding: 0 8px; }
+  .cases button[aria-pressed="true"] { background: var(--paper-2); font-weight: 600; }
+  .tabs { padding: 0 16px; gap: 0; border-bottom: 1px solid var(--line); }
+  .tabs button { min-height: 36px; border: 0; background: transparent; padding: 0 12px; border-bottom: 2px solid transparent; }
+  .tabs button[aria-selected="true"] { border-bottom-color: var(--copper); font-weight: 600; }
+  .pane { padding: 16px; display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+  .pane h2 { margin: 0 0 8px; font-size: 16px; }
+  label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .field { margin-bottom: 12px; }
+  .field input, .field select, .grow input, .grow select {
+    width: 100%; min-height: 32px; border: 1px solid var(--line); border-radius: 2px; background: var(--paper); padding: 0 8px;
+  }
+  .help, .status { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+  .error { color: var(--clay); font-size: 12px; margin: 4px 0 0; }
+  .well {
+    background: var(--well); color: var(--well-text); border-radius: 2px; padding: 16px;
+    font-family: var(--mono); font-size: 13px; line-height: 1.5; overflow: auto; margin: 0; min-height: 220px;
+  }
+  .well .str { color: var(--well-string); }
+  .well .ln { color: var(--well-muted); display: inline-block; width: 1.6em; }
+  .banner {
+    display: none; margin: 12px 16px 0; padding: 12px; background: var(--danger-bg); color: var(--clay); border-radius: 2px;
+  }
+  .app[data-state="failed"] .banner { display: block; }
+  .app[data-state="invalid"] .json-error { display: block; }
+  .json-error { display: none; }
+  .formats { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+  .formats button { min-height: 32px; border: 1px solid var(--line); background: var(--paper); border-radius: 4px; padding: 0 8px; }
+  .formats button[aria-pressed="true"] { border-color: var(--copper); color: var(--copper); font-weight: 600; }
+  .binary, .script-note, .auth-block, .empty, .loading, .panel { display: none; }
+  .binary.is-on, .script-note.is-on { display: block; }
+  .file-card { border: 1px solid var(--line); padding: 12px; border-radius: 2px; background: var(--paper); }
+  .stripes {
+    height: 120px; margin-top: 12px; border-radius: 2px;
+    background: repeating-linear-gradient(-45deg, #E7E1D4, #E7E1D4 8px, #F3F0E8 8px, #F3F0E8 16px);
+    display: flex; align-items: center; justify-content: center; text-align: center; font-family: var(--mono); font-size: 12px; padding: 12px;
+  }
+  .row-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .test-result { margin-top: 12px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .chips span { font-family: var(--mono); font-size: 12px; background: var(--paper-2); padding: 4px 8px; border-radius: 2px; }
+  .empty, .loading { padding: 48px 24px; }
+  .empty h2, .loading h2 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+  .app[data-state="empty"] .list-body,
+  .app[data-state="empty"] .editor-fill,
+  .app[data-state="loading"] .list-body,
+  .app[data-state="loading"] .editor-fill { display: none; }
+  .app[data-state="empty"] .empty, .app[data-state="loading"] .loading { display: block; }
+  .panel.is-on { display: block; padding: 24px; max-width: 640px; }
+  .panel h2 { margin: 0 0 8px; font-size: 20px; }
+  dialog { border: 1px solid var(--line); border-radius: 4px; padding: 24px; background: var(--raised); color: var(--ink); width: 480px; }
+  dialog::backdrop { background: rgba(31, 26, 20, 0.4); }
+  dialog h2 { margin: 0 0 12px; font-size: 16px; }
+  dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .more { position: relative; }
+  .more menu {
+    position: absolute; right: 0; top: 36px; margin: 0; padding: 4px; list-style: none;
+    background: var(--raised); border: 1px solid var(--line); border-radius: 4px; min-width: 180px; z-index: 2;
+  }
+  .more menu button, .more menu a { width: 100%; text-align: left; border: 0; background: transparent; min-height: 32px; padding: 0 8px; display: block; color: inherit; text-decoration: none; box-sizing: border-box; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 450; min-height: 32px; }
+  .switch input { width: 36px; height: 20px; accent-color: var(--copper); }
+  .cond { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 8px; }
+  @media (max-width: 1100px) {
+    .menu-btn, .list-btn { display: inline-flex; align-items: center; min-height: 44px; }
+    nav, .list { display: none; position: absolute; z-index: 3; top: 0; bottom: 0; background: var(--paper); }
+    nav { width: 240px; }
+    .list { width: min(320px, 100%); left: 0; }
+    .shell.nav-open nav, .shell.list-open .list { display: flex; }
+    .pane { grid-template-columns: 1fr; }
+    .primary, .ghost, .switcher { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#editor">Skip to endpoint editor</a>
+<div class="preview" role="region" aria-label="Design preview">
+  <span>Preview</span>
+  <button type="button" data-state="unsaved" aria-pressed="true">Unsaved</button>
+  <button type="button" data-state="ready">Saved</button>
+  <button type="button" data-state="empty">Empty</button>
+  <button type="button" data-state="invalid">Invalid JSON</button>
+  <button type="button" data-state="failed">Save failed</button>
+  <button type="button" data-state="loading">Loading</button>
+  <span class="note">Northwind Billing. Segoe UI and Cascadia Mono stand in for Schibsted Grotesk and IBM Plex Mono.</span>
+</div>
+<div class="app" id="app" data-state="unsaved">
+  <header>
+    <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false">Menu</button>
+    <a class="mark" href="builder.html"><i aria-hidden="true"></i> Mockrathon</a>
+    <button type="button" class="switcher" id="switcher">Northwind Billing</button>
+    <div class="url"><span id="base-url">http://127.0.0.1:4010</span><button type="button" id="copy-url">Copy</button></div>
+    <span class="spacer"></span>
+    <a class="live" href="inspector.html"><b aria-hidden="true"></b> Live · 12</a>
+    <div class="more">
+      <button type="button" class="ghost" id="account-btn" aria-expanded="false" aria-haspopup="menu">Local owner</button>
+      <menu hidden id="account-menu">
+        <li><span style="display:block;padding:8px;">Local owner · Owner</span></li>
+        <li><a href="admin.html">Admin</a></li>
+        <li><button type="button" id="sign-out">Sign out</button></li>
+      </menu>
+    </div>
+  </header>
+  <div class="shell" id="shell">
+    <nav aria-label="Workspace">
+      <button type="button" data-nav="endpoints" aria-current="page">Endpoints</button>
+      <button type="button" data-nav="inspector">Inspector</button>
+      <button type="button" data-nav="auth">Auth profiles</button>
+      <button type="button" data-nav="files">Files</button>
+      <button type="button" data-nav="transfer">Import / export</button>
+      <button type="button" data-nav="workspace">Workspace</button>
+    </nav>
+    <div class="work" id="work-endpoints">
+      <aside class="list" aria-label="Endpoints">
+        <div class="list-head">
+          <input id="search" type="search" placeholder="Search paths" aria-label="Search endpoints">
+          <button type="button" class="ghost" id="open-new">New</button>
+        </div>
+        <p class="help" id="search-empty" hidden style="padding:0 12px;">No endpoint matches that search.</p>
+        <div class="list-body" id="list-body">
+          <div class="group">Customers</div>
+          <button type="button" class="route"><span class="method">GET</span><span class="path">/v1/customers/:customerId</span></button>
+          <div class="group">Invoices</div>
+          <button type="button" class="route" aria-current="true"><span class="method">POST</span><span class="path">/v1/invoices/:invoiceId/pay</span></button>
+          <button type="button" class="route"><span class="method">GET</span><span class="path">/v1/invoices/:invoiceId/pdf</span></button>
+          <div class="group">System</div>
+          <button type="button" class="route"><span class="method">POST</span><span class="path">/oauth/token</span></button>
+          <button type="button" class="route"><span class="method">GET</span><span class="path">/health</span></button>
+        </div>
+        <div class="empty">
+          <p>No endpoints in this list.</p>
+        </div>
+        <div class="loading"><h2>Loading Northwind Billing…</h2></div>
+      </aside>
+      <main class="editor" id="editor">
+        <button type="button" class="list-btn" id="list-btn" aria-expanded="false">Endpoints</button>
+        <p class="banner" role="status" id="fail-banner">Could not save. The database is locked. Your changes are still on this page.</p>
+        <div class="editor-fill" id="editor-fill">
+          <div class="identity">
+            <select aria-label="Method" id="method"><option>POST</option><option>GET</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option></select>
+            <input class="path-input" id="path" aria-label="Path" value="/v1/invoices/:invoiceId/pay">
+            <label class="switch"><input type="checkbox" role="switch" checked id="enabled"> <span id="enabled-label">Enabled</span></label>
+            <span class="state" id="dirty-label">Unsaved changes</span>
+            <div class="more">
+              <button type="button" class="ghost" id="more-btn" aria-expanded="false" aria-haspopup="menu">More</button>
+              <menu hidden id="more-menu">
+                <li><button type="button" id="duplicate">Duplicate</button></li>
+                <li><button type="button" id="move-up">Move case up</button></li>
+                <li><button type="button" id="move-down">Move case down</button></li>
+                <li><button type="button" id="ask-delete">Delete endpoint</button></li>
+              </menu>
+            </div>
+            <button type="button" class="primary" id="save">Save</button>
+          </div>
+          <div class="cases" role="group" aria-label="Cases">
+            <button type="button" data-case="approved" aria-pressed="true">Card approved</button>
+            <button type="button" data-case="declined">Card declined</button>
+            <button type="button" data-case="otherwise">Otherwise</button>
+            <button type="button" id="add-case">Add case</button>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Endpoint">
+            <button type="button" role="tab" id="tab-match" aria-controls="pane-match" aria-selected="false">Match</button>
+            <button type="button" role="tab" id="tab-respond" aria-controls="pane-respond" aria-selected="true">Respond</button>
+            <button type="button" role="tab" id="tab-script" aria-controls="pane-script" aria-selected="false">Script</button>
+            <button type="button" role="tab" id="tab-auth" aria-controls="pane-auth" aria-selected="false">Auth</button>
+            <button type="button" role="tab" id="tab-test" aria-controls="pane-test" aria-selected="false">Test</button>
+          </div>
+          <div class="pane" id="pane-match" role="tabpanel" hidden>
+            <div>
+              <h2>Match</h2>
+              <p class="help">Cases run from left to right. The first match wins. Otherwise runs last.</p>
+              <p class="help" id="case-note"></p>
+              <div id="conditions"></div>
+              <p class="help">Path parameters</p>
+              <div class="chips"><span>invoiceId</span></div>
+            </div>
+            <div>
+              <p class="help">All conditions in a case must match. Query, header, and body are available on named cases.</p>
+            </div>
+          </div>
+          <div class="pane" id="pane-respond" role="tabpanel">
+            <div>
+              <div class="field"><label for="status">Status</label><input id="status" value="200"><p class="help">100–599. Presets include 200, 201, 204, 400, 401, 404, 422, 500.</p></div>
+              <div class="field"><label for="delay">Delay (ms)</label><input id="delay" inputmode="numeric" value="40"><p class="help">Waits before sending. 0 is immediate.</p></div>
+              <div class="field"><label>Headers</label>
+                <div class="cond"><input aria-label="Header name" value="content-type"><input id="content-type" aria-label="Header value" value="application/json"><span></span><span></span></div>
+              </div>
+            </div>
+            <div>
+              <div class="formats" role="group" aria-label="Body format">
+                <button type="button" data-format="json" aria-pressed="true">JSON</button>
+                <button type="button" data-format="xml">XML</button>
+                <button type="button" data-format="binary">Binary</button>
+                <button type="button" data-format="none">None</button>
+                <button type="button" data-format="script">Script</button>
+              </div>
+              <pre class="well" id="body-well" tabindex="0" aria-label="Response body"></pre>
+              <p class="json-error error" id="json-error">Line 8: expected a value after the comma.</p>
+              <p class="status" id="body-status" tabindex="-1">Valid JSON</p>
+              <div class="binary" id="binary">
+                <div class="file-card">
+                  <strong>invoice-1042.pdf</strong>
+                  <p class="help">application/pdf · 186 KB · Up to 20 MB</p>
+                  <div class="stripes">invoice-1042.pdf<br>No inline preview</div>
+                  <div class="row-actions">
+                    <button type="button" class="ghost">Replace</button>
+                    <button type="button" class="ghost">Download</button>
+                    <button type="button" class="ghost">Remove</button>
+                  </div>
+                </div>
+              </div>
+              <p class="script-note help" id="script-note">This case returns whatever the script returns. Status, delay, and headers here are the defaults the script may override.</p>
+            </div>
+          </div>
+          <div class="pane" id="pane-script" role="tabpanel" hidden>
+            <div>
+              <p class="help">JavaScript · 50 ms limit · 16 MB · sample from the Test tab</p>
+              <p class="help"><a href="admin.html#settings">Edit limits</a> in system settings if you are an owner.</p>
+            </div>
+            <div>
+              <pre class="well" id="script-well" tabindex="0" aria-label="Script"></pre>
+              <div class="row-actions"><button type="button" class="ghost" id="run-sample">Run with sample</button></div>
+              <p class="status" id="run-status">Runs against the Test sample. Does not write an inspector row.</p>
+            </div>
+          </div>
+          <div class="pane" id="pane-auth" role="tabpanel" hidden>
+            <div>
+              <div class="field">
+                <label for="auth-mode">Auth</label>
+                <select id="auth-mode">
+                  <option value="inherit">Inherit workspace default</option>
+                  <option value="none">No auth</option>
+                  <option value="basic">Basic</option>
+                  <option value="bearer" selected>Bearer / JWT</option>
+                  <option value="apikey">API key</option>
+                  <option value="oauth">OAuth 2.0</option>
+                  <option value="digest">Digest</option>
+                  <option value="custom">Custom header</option>
+                </select>
+              </div>
+              <div class="auth-block" data-auth="inherit"><p>Workspace default is Bearer, profile Billing. <a href="builder.html">Edit profile</a></p></div>
+              <div class="auth-block" data-auth="none"><p>Callers are not checked.</p></div>
+              <div class="auth-block" data-auth="basic">
+                <div class="field"><label for="basic-user">Expected username</label><input id="basic-user" value="billing"></div>
+                <div class="field"><label for="basic-pass">Expected password</label><input id="basic-pass" type="password" value="local-only"></div>
+              </div>
+              <div class="auth-block" data-auth="bearer">
+                <div class="field"><label for="bearer-rule">Rule</label>
+                  <select id="bearer-rule"><option>Expect this exact token</option><option>Accept any well-formed JWT</option></select>
+                </div>
+                <div class="field"><label for="bearer-token">Expected token</label><input id="bearer-token" value="test-token-northwind"></div>
+                <div class="field"><label for="issuer">Issuer</label><input id="issuer" value="http://127.0.0.1:4010"></div>
+                <div class="field"><label for="audience">Audience</label><input id="audience" value="northwind-billing"></div>
+                <div class="field"><label for="mint">Mint secret</label><input id="mint" type="password" value="local-mint"><p class="help">Optional. Used only to create sample tokens.</p></div>
+              </div>
+              <div class="auth-block" data-auth="apikey">
+                <div class="field"><label for="key-in">Location</label><select id="key-in"><option>Header</option><option>Query</option></select></div>
+                <div class="field"><label for="key-name">Parameter name</label><input id="key-name" value="X-Api-Key"></div>
+                <div class="field"><label for="key-value">Expected value</label><input id="key-value" value="demo-key"></div>
+              </div>
+              <div class="auth-block" data-auth="oauth">
+                <p>Callers must present a token from this workspace’s token endpoint.</p>
+                <div class="field"><label for="scopes">Required scopes</label><input id="scopes" value="invoices:pay"></div>
+                <p class="help"><a href="builder.html">POST /oauth/token</a></p>
+              </div>
+              <div class="auth-block" data-auth="digest">
+                <div class="field"><label for="realm">Realm</label><input id="realm" value="northwind"></div>
+                <div class="field"><label for="digest-user">Username</label><input id="digest-user" value="billing"></div>
+                <div class="field"><label for="digest-pass">Password</label><input id="digest-pass" type="password" value="local-only"></div>
+              </div>
+              <div class="auth-block" data-auth="custom">
+                <div class="field"><label for="custom-header">Header name</label><input id="custom-header" value="X-Signature"></div>
+                <div class="field"><label for="custom-kind">Check</label><select id="custom-kind"><option value="equals">Value equals</option><option value="signature">Signature</option></select></div>
+                <div class="field" id="custom-equals"><label for="custom-value">Expected value</label><input id="custom-value" value="sig-demo"></div>
+                <div class="field" id="custom-sign" hidden>
+                  <label for="custom-secret">Secret</label><input id="custom-secret" type="password" value="local-sign">
+                  <p class="help">Signed parts</p>
+                  <label><input type="checkbox" checked> Method</label>
+                  <label><input type="checkbox" checked> Path</label>
+                  <label><input type="checkbox" checked> Body</label>
+                </div>
+              </div>
+            </div>
+            <div><p class="help">Switching mode keeps the previous values until you save. This endpoint can still override the workspace profile.</p></div>
+          </div>
+          <div class="pane" id="pane-test" role="tabpanel" hidden>
+            <div>
+              <div class="field"><label for="sample-path">Path</label><input id="sample-path" value="/v1/invoices/inv_1042/pay"></div>
+              <div class="field"><label for="sample-query">Query</label><input id="sample-query" value=""></div>
+              <div class="field"><label for="sample-body">Body</label><textarea id="sample-body" rows="8" style="width:100%;font-family:var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:2px;padding:8px;">{
+  "outcome": "approved",
+  "method": "card"
+}</textarea></div>
+              <button type="button" class="ghost" id="send">Send</button>
+              <p class="help">Ctrl+Enter sends. This is a real call in the product, so it shows up in the inspector.</p>
+            </div>
+            <div class="test-result" id="test-result" hidden>
+              <h2>Result</h2>
+              <p id="test-summary">200 · 42 ms · Matched case “Card approved”</p>
+              <pre class="well" id="test-well" tabindex="0" aria-label="Test response body"></pre>
+            </div>
+          </div>
+        </div>
+        <div class="empty">
+          <h2>No endpoints yet.</h2>
+          <p>The first route needs a method, a path, and a response for Otherwise.</p>
+          <button type="button" class="primary" id="empty-new-2" style="background:var(--copper);color:var(--on-copper);border-color:var(--copper);min-height:44px;">New endpoint</button>
+        </div>
+        <div class="loading"><h2>Loading Northwind Billing…</h2></div>
+      </main>
+    </div>
+    <section class="panel" id="panel-auth">
+      <h2>Auth profiles</h2>
+      <p>Reusable checks. Endpoints inherit one, or set their own on the Auth tab.</p>
+      <p><strong>Billing</strong> · Bearer · used by 3 endpoints</p>
+      <button type="button" class="primary" style="background:var(--copper);color:var(--on-copper);border-color:var(--copper);">New profile</button>
+    </section>
+    <section class="panel" id="panel-files">
+      <h2>Files</h2>
+      <p>invoice-1042.pdf · application/pdf · 186 KB · used by GET /v1/invoices/:invoiceId/pdf</p>
+      <button type="button" class="primary" style="background:var(--copper);color:var(--on-copper);border-color:var(--copper);">Upload file</button>
+    </section>
+    <section class="panel" id="panel-transfer">
+      <h2>Import / export</h2>
+      <p>Primary action is bringing in an OpenAPI file. Export is the quieter control beside it.</p>
+      <p>Steps: File, Review, Conflicts, Done. Conflicts default to Skip.</p>
+      <p class="help">This file includes mock secrets you typed, such as expected tokens. It is not encrypted.</p>
+      <div class="row-actions">
+        <button type="button" class="primary" style="background:var(--copper);color:var(--on-copper);border-color:var(--copper);">Choose OpenAPI file</button>
+        <button type="button" class="ghost">Download workspace JSON</button>
+      </div>
+    </section>
+    <section class="panel" id="panel-workspace">
+      <h2>Workspace</h2>
+      <div class="field"><label for="ws-name">Name</label><input id="ws-name" value="Northwind Billing"></div>
+      <div class="field"><label for="ws-desc">Description</label><input id="ws-desc" value="Card payments for the billing service."></div>
+      <div class="field"><label for="ws-auth">Default auth profile</label><select id="ws-auth"><option>Billing</option><option>None</option></select></div>
+      <button type="button" class="primary" style="background:var(--copper);color:var(--on-copper);border-color:var(--copper);">Save</button>
+      <div class="quiet" style="margin-top:32px;padding-top:16px;border-top:1px solid var(--line);">
+        <h2>Disable workspace</h2>
+        <p class="help">Callers receive no routes from Northwind Billing until you enable it again.</p>
+        <button type="button" class="ghost" id="disable-ws">Disable workspace</button>
+      </div>
+    </section>
+  </div>
+</div>
+<dialog id="new-dialog">
+  <form method="dialog" id="new-form">
+    <h2>New endpoint</h2>
+    <div class="field"><label for="new-method">Method</label><select id="new-method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option></select></div>
+    <div class="field"><label for="new-path">Path</label><input id="new-path" placeholder="/v1/refunds" required><p class="help">You can add cases after this.</p><p class="error" id="new-error" hidden></p></div>
+    <div class="actions">
+      <button type="button" class="ghost" id="new-cancel">Cancel</button>
+      <button type="submit" class="primary" style="background:var(--copper);color:var(--on-copper);border-color:var(--copper);">Create</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="delete-dialog">
+  <h2>Delete this endpoint?</h2>
+  <p id="delete-copy">Delete POST /v1/invoices/:invoiceId/pay? The log keeps past calls. This cannot be undone.</p>
+  <div class="actions">
+    <button type="button" class="ghost" id="delete-cancel">Cancel</button>
+    <button type="button" class="ghost" id="delete-confirm" style="color:var(--clay);">Delete</button>
+  </div>
+</dialog>
+<p id="live-status" class="status" style="position:absolute;left:-999px;" aria-live="polite"></p>
+<script>
+(function () {
+  var app = document.getElementById("app");
+  var cases = {
+    otherwise: {
+      status: "404",
+      delay: "0",
+      lead: "No conditions. This runs when no earlier case matches.",
+      conditions: "",
+      body: '<span class="ln">1</span>{\n<span class="ln">2</span>  <span class="str">"error"</span>: <span class="str">"invoice_not_found"</span>\n<span class="ln">3</span>}'
+    },
+    approved: {
+      status: "200",
+      delay: "40",
+      lead: "All of these must match.",
+      conditions: "body",
+      body: '<span class="ln">1</span>{\n<span class="ln">2</span>  <span class="str">"id"</span>: <span class="str">"inv_1042"</span>,\n<span class="ln">3</span>  <span class="str">"status"</span>: <span class="str">"paid"</span>,\n<span class="ln">4</span>  <span class="str">"amount"</span>: { <span class="str">"currency"</span>: <span class="str">"USD"</span>, <span class="str">"value"</span>: <span class="str">"128.00"</span> }\n<span class="ln">5</span>}'
+    },
+    declined: {
+      status: "402",
+      delay: "40",
+      lead: "All of these must match.",
+      conditions: "declined",
+      body: '<span class="ln">1</span>{\n<span class="ln">2</span>  <span class="str">"id"</span>: <span class="str">"inv_1042"</span>,\n<span class="ln">3</span>  <span class="str">"status"</span>: <span class="str">"declined"</span>\n<span class="ln">4</span>}'
+    }
+  };
+  var broken = '<span class="ln">7</span>  <span class="str">"status"</span>: <span class="str">"paid"</span>,\n<span class="ln">8</span>  \n<span class="ln">9</span>}';
+  var script = '<span class="ln">1</span>function respond(req) {\n<span class="ln">2</span>  var paid = req.body && req.body.outcome === <span class="str">"approved"</span>;\n<span class="ln">3</span>  return {\n<span class="ln">4</span>    status: paid ? 200 : 402,\n<span class="ln">5</span>    headers: { <span class="str">"content-type"</span>: <span class="str">"application/json"</span> },\n<span class="ln">6</span>    body: { id: req.params.invoiceId, status: paid ? <span class="str">"paid"</span> : <span class="str">"declined"</span> }\n<span class="ln">7</span>  };\n<span class="ln">8</span>}';
+  document.getElementById("script-well").innerHTML = script;
+
+  function conditionHtml(kind) {
+    if (kind === "body") {
+      return '<div class="cond"><select aria-label="Target"><option>Body</option></select><select aria-label="Operator"><option>JSON pointer equals</option></select><input aria-label="Expected" value="/outcome = approved"><button type="button" class="ghost">Remove</button></div>' +
+        '<div class="cond"><select aria-label="Target"><option>Header</option></select><select aria-label="Operator"><option>is present</option></select><input aria-label="Expected" value="Idempotency-Key"><button type="button" class="ghost">Remove</button></div>';
+    }
+    if (kind === "declined") {
+      return '<div class="cond"><select aria-label="Target"><option>Body</option></select><select aria-label="Operator"><option>JSON pointer equals</option></select><input aria-label="Expected" value="/outcome = declined"><button type="button" class="ghost">Remove</button></div>';
+    }
+    return '<p class="help">No conditions. This runs when no earlier case matches.</p>';
+  }
+
+  function showCase(name) {
+    var data = cases[name];
+    document.getElementById("status").value = data.status;
+    document.getElementById("delay").value = data.delay;
+    document.getElementById("case-note").textContent = data.lead;
+    document.getElementById("conditions").innerHTML = conditionHtml(data.conditions);
+    if (app.getAttribute("data-state") !== "invalid") {
+      document.getElementById("body-well").innerHTML = data.body;
+    }
+    document.querySelectorAll(".cases button[data-case]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-case") === name ? "true" : "false");
+    });
+  }
+
+  function setState(state) {
+    app.setAttribute("data-state", state);
+    document.querySelectorAll(".preview button").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-state") === state ? "true" : "false");
+    });
+    var save = document.getElementById("save");
+    var label = document.getElementById("dirty-label");
+    var bodyStatus = document.getElementById("body-status");
+    bodyStatus.style.color = "";
+    if (state === "ready") {
+      save.textContent = "Saved";
+      label.textContent = "Saved";
+      bodyStatus.textContent = "Valid JSON";
+      showCase("approved");
+    } else if (state === "unsaved") {
+      save.textContent = "Save";
+      label.textContent = "Unsaved changes";
+      bodyStatus.textContent = "Valid JSON";
+      showCase("approved");
+    } else if (state === "invalid") {
+      save.textContent = "Save";
+      label.textContent = "Unsaved changes";
+      document.getElementById("body-well").innerHTML = broken;
+      bodyStatus.textContent = "Line 8: expected a value after the comma.";
+      bodyStatus.style.color = "var(--clay)";
+      selectTab("respond");
+    } else if (state === "failed") {
+      save.textContent = "Retry";
+      label.textContent = "Unsaved changes";
+    } else {
+      save.textContent = "Save";
+    }
+    document.getElementById("live-status").textContent = "Preview state " + state;
+  }
+
+  function selectTab(name) {
+    ["match", "respond", "script", "auth", "test"].forEach(function (tab) {
+      var on = tab === name;
+      document.getElementById("tab-" + tab).setAttribute("aria-selected", on ? "true" : "false");
+      document.getElementById("pane-" + tab).hidden = !on;
+    });
+  }
+
+  document.querySelectorAll(".preview button").forEach(function (btn) {
+    btn.addEventListener("click", function () { setState(btn.getAttribute("data-state")); });
+  });
+  document.querySelectorAll(".cases button[data-case]").forEach(function (btn) {
+    btn.addEventListener("click", function () { showCase(btn.getAttribute("data-case")); });
+  });
+  document.querySelectorAll('[role="tab"]').forEach(function (btn) {
+    btn.addEventListener("click", function () { selectTab(btn.id.replace("tab-", "")); });
+  });
+  var currentFormat = "json";
+  var xmlBody = '<span class="ln">1</span>&lt;payment&gt;\n<span class="ln">2</span>  &lt;id&gt;inv_1042&lt;/id&gt;\n<span class="ln">3</span>  &lt;status&gt;paid&lt;/status&gt;\n<span class="ln">4</span>&lt;/payment&gt;';
+  var types = { json: "application/json", xml: "application/xml", binary: "application/pdf", none: "", script: "application/json" };
+  document.querySelectorAll("[data-format]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var format = btn.getAttribute("data-format");
+      if (format === currentFormat) return;
+      var hasBody = currentFormat === "json" || currentFormat === "xml";
+      if (hasBody) {
+        var noun = format === "none" ? "None" : format.charAt(0).toUpperCase() + format.slice(1);
+        if (!window.confirm("Switching to " + noun + " clears this body.")) return;
+      }
+      currentFormat = format;
+      document.querySelectorAll("[data-format]").forEach(function (other) {
+        other.setAttribute("aria-pressed", other === btn ? "true" : "false");
+      });
+      document.getElementById("content-type").value = types[format];
+      document.getElementById("body-well").hidden = format === "binary" || format === "script" || format === "none";
+      document.getElementById("binary").classList.toggle("is-on", format === "binary");
+      document.getElementById("script-note").classList.toggle("is-on", format === "script");
+      if (format === "xml") document.getElementById("body-well").innerHTML = xmlBody;
+      if (format === "json") showCase("approved");
+      document.getElementById("body-status").textContent = format === "json" ? "Valid JSON" : format === "xml" ? "Valid XML" : format === "none" ? "Empty body" : "";
+      if (format === "script") selectTab("script");
+    });
+  });
+  function showAuth(mode) {
+    document.querySelectorAll(".auth-block").forEach(function (block) {
+      block.style.display = block.getAttribute("data-auth") === mode ? "block" : "none";
+    });
+  }
+  document.getElementById("auth-mode").addEventListener("change", function (event) {
+    showAuth(event.target.value);
+  });
+  showAuth("bearer");
+  showCase("approved");
+
+  document.getElementById("save").addEventListener("click", function () {
+    if (app.getAttribute("data-state") === "invalid") {
+      document.getElementById("body-status").focus();
+      return;
+    }
+    setState("ready");
+    document.getElementById("live-status").textContent = "Endpoint saved";
+  });
+  document.getElementById("search").addEventListener("input", function (event) {
+    var q = event.target.value.toLowerCase();
+    var visible = 0;
+    document.querySelectorAll(".route").forEach(function (route) {
+      var hide = q.length > 0 && route.textContent.toLowerCase().indexOf(q) === -1;
+      route.hidden = hide;
+      if (!hide) visible += 1;
+    });
+    document.getElementById("search-empty").hidden = q.length === 0 || visible > 0;
+  });
+  document.getElementById("copy-url").addEventListener("click", function () {
+    var url = document.getElementById("base-url").textContent;
+    if (navigator.clipboard) navigator.clipboard.writeText(url);
+    document.getElementById("live-status").textContent = "Copied " + url;
+  });
+  document.getElementById("more-btn").addEventListener("click", function () {
+    var menu = document.getElementById("more-menu");
+    var open = menu.hasAttribute("hidden");
+    if (open) menu.removeAttribute("hidden"); else menu.setAttribute("hidden", "");
+    document.getElementById("more-btn").setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.getElementById("duplicate").addEventListener("click", function () {
+    document.getElementById("more-menu").setAttribute("hidden", "");
+    document.getElementById("path").value = document.getElementById("path").value + "-copy";
+    setState("unsaved");
+    document.getElementById("live-status").textContent = "Duplicated into an unsaved path. Rename it before saving.";
+  });
+  document.getElementById("ask-delete").addEventListener("click", function () {
+    document.getElementById("more-menu").setAttribute("hidden", "");
+    document.getElementById("delete-dialog").showModal();
+    document.getElementById("delete-cancel").focus();
+  });
+  document.getElementById("delete-cancel").addEventListener("click", function () {
+    document.getElementById("delete-dialog").close();
+  });
+  document.getElementById("delete-confirm").addEventListener("click", function () {
+    document.getElementById("delete-dialog").close();
+    document.getElementById("live-status").textContent = "Endpoint deleted in this preview only";
+  });
+  function openNew() {
+    document.getElementById("new-error").hidden = true;
+    document.getElementById("new-dialog").showModal();
+  }
+  document.getElementById("open-new").addEventListener("click", openNew);
+  document.getElementById("empty-new-2").addEventListener("click", openNew);
+  document.getElementById("new-cancel").addEventListener("click", function () {
+    document.getElementById("new-dialog").close();
+  });
+  document.getElementById("new-form").addEventListener("submit", function (event) {
+    var path = document.getElementById("new-path").value.trim();
+    var error = document.getElementById("new-error");
+    var method = document.getElementById("new-method").value;
+    var duplicate = false;
+    document.querySelectorAll(".route").forEach(function (route) {
+      if (route.querySelector(".method").textContent === method && route.querySelector(".path").textContent === path) duplicate = true;
+    });
+    if (path.charAt(0) !== "/") {
+      event.preventDefault();
+      error.hidden = false;
+      error.textContent = "Add a path that starts with /.";
+      return;
+    }
+    if (duplicate) {
+      event.preventDefault();
+      error.hidden = false;
+      error.textContent = method + " " + path + " already exists.";
+      return;
+    }
+    var row = document.createElement("button");
+    row.type = "button";
+    row.className = "route";
+    row.innerHTML = '<span class="method"></span><span class="path"></span>';
+    row.querySelector(".method").textContent = method;
+    row.querySelector(".path").textContent = path;
+    document.getElementById("list-body").appendChild(row);
+    document.getElementById("method").value = method;
+    document.getElementById("path").value = path;
+    setState("unsaved");
+    document.getElementById("live-status").textContent = "Draft created";
+  });
+  document.getElementById("send").addEventListener("click", function () {
+    var result = document.getElementById("test-result");
+    result.hidden = false;
+    document.getElementById("test-well").innerHTML = cases.approved.body;
+    document.getElementById("live-status").textContent = "Sample sent. Matched Card approved.";
+  });
+  document.getElementById("run-sample").addEventListener("click", function () {
+    document.getElementById("run-status").textContent = "200 · body status paid. Not written to the inspector.";
+  });
+  document.addEventListener("keydown", function (event) {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      document.getElementById("save").click();
+    }
+    var tag = document.activeElement ? document.activeElement.tagName : "";
+    var inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (document.activeElement && document.activeElement.classList.contains("well"));
+    if (event.key === "/" && !inField) {
+      event.preventDefault();
+      document.getElementById("search").focus();
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !document.getElementById("pane-test").hidden) {
+      event.preventDefault();
+      document.getElementById("send").click();
+    }
+  });
+  document.getElementById("menu-btn").addEventListener("click", function () {
+    var shell = document.getElementById("shell");
+    var open = shell.classList.toggle("nav-open");
+    document.getElementById("menu-btn").setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.getElementById("list-btn").addEventListener("click", function () {
+    var shell = document.getElementById("shell");
+    var open = shell.classList.toggle("list-open");
+    document.getElementById("list-btn").setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.querySelectorAll("nav button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var name = btn.getAttribute("data-nav");
+      if (name === "inspector") { window.location.href = "inspector.html"; return; }
+      document.querySelectorAll("nav button").forEach(function (other) { other.removeAttribute("aria-current"); });
+      btn.setAttribute("aria-current", "page");
+      document.getElementById("work-endpoints").hidden = name !== "endpoints";
+      ["auth", "files", "transfer", "workspace"].forEach(function (id) {
+        document.getElementById("panel-" + id).classList.toggle("is-on", id === name);
+      });
+      document.getElementById("shell").classList.remove("nav-open");
+    });
+  });
+  function moveCase(dir) {
+    var strip = document.querySelector(".cases");
+    var buttons = Array.prototype.slice.call(strip.querySelectorAll("button[data-case]"));
+    var index = -1;
+    buttons.forEach(function (btn, i) { if (btn.getAttribute("aria-pressed") === "true") index = i; });
+    var next = index + dir;
+    if (index < 0 || next < 0 || next >= buttons.length) return;
+    if (buttons[index].getAttribute("data-case") === "otherwise" || buttons[next].getAttribute("data-case") === "otherwise") return;
+    if (dir < 0) strip.insertBefore(buttons[index], buttons[next]);
+    else strip.insertBefore(buttons[next], buttons[index]);
+    document.getElementById("more-menu").setAttribute("hidden", "");
+  }
+  document.getElementById("move-up").addEventListener("click", function () { moveCase(-1); });
+  document.getElementById("move-down").addEventListener("click", function () { moveCase(1); });
+  document.getElementById("enabled").addEventListener("change", function (event) {
+    document.getElementById("enabled-label").textContent = event.target.checked ? "Enabled" : "Off";
+  });
+  document.getElementById("custom-kind").addEventListener("change", function (event) {
+    var sign = event.target.value === "signature";
+    document.getElementById("custom-sign").hidden = !sign;
+    document.getElementById("custom-equals").hidden = sign;
+  });
+  document.getElementById("account-btn").addEventListener("click", function () {
+    var menu = document.getElementById("account-menu");
+    var open = menu.hasAttribute("hidden");
+    if (open) menu.removeAttribute("hidden"); else menu.setAttribute("hidden", "");
+    document.getElementById("account-btn").setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.getElementById("sign-out").addEventListener("click", function () {
+    document.getElementById("account-menu").setAttribute("hidden", "");
+    document.getElementById("live-status").textContent = "Signed out. This preview stays on the page.";
+  });
+  document.getElementById("disable-ws").addEventListener("click", function () {
+    if (window.confirm("Disable Northwind Billing? Callers receive no routes until you enable it again.")) {
+      document.getElementById("live-status").textContent = "Northwind Billing is off.";
+    }
+  });
+  document.getElementById("add-case").addEventListener("click", function () {
+    document.getElementById("live-status").textContent = "A new case would be added with no conditions and a 200 JSON body. This preview keeps the three sample cases.";
+  });
+})();
+</script>
+</body>
+</html>
