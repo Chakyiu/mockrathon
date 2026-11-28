@@ -85,6 +85,44 @@ export interface SettingsTable {
   updated_at: number;
 }
 
+export interface UsersTable {
+  id: string;
+  email: string;
+  display_name: string;
+  password_hash: string;
+  is_system_admin: number;
+  disabled_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface SessionsTable {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  expires_at: number;
+  created_at: number;
+}
+
+export interface ProjectMembersTable {
+  project_id: string;
+  user_id: string;
+  role: string;
+  created_at: number;
+}
+
+export interface PlatformApiKeysTable {
+  id: string;
+  user_id: string;
+  project_id: string | null;
+  name: string;
+  key_prefix: string;
+  key_hash: string;
+  created_at: number;
+  last_used_at: number | null;
+  revoked_at: number | null;
+}
+
 export interface MocksTable {
   id: string;
   project_id: string;
@@ -118,7 +156,11 @@ export interface Schema {
   mocks: MocksTable;
   oauth_clients: OauthClientsTable;
   oauth_codes: OauthCodesTable;
+  platform_api_keys: PlatformApiKeysTable;
+  project_members: ProjectMembersTable;
   projects: ProjectsTable;
   request_logs: RequestLogsTable;
+  sessions: SessionsTable;
   settings: SettingsTable;
+  users: UsersTable;
 }

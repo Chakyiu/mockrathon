@@ -5,6 +5,8 @@ services:
       MOCKRATHON_DATA_DIR: /data
       DATABASE_URL: sqlite:///data/mockrathon.db
       NODE_OPTIONS: --no-node-snapshot
+      MOCKRATHON_BOOTSTRAP_EMAIL: ${MOCKRATHON_BOOTSTRAP_EMAIL:-}
+      MOCKRATHON_BOOTSTRAP_PASSWORD: ${MOCKRATHON_BOOTSTRAP_PASSWORD:-}
     volumes:
       - mockrathon-data:/data
     ports:

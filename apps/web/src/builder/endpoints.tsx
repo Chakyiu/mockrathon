@@ -54,6 +54,7 @@ export function EndpointsPage({
   endpointId,
   tab,
   caseKey,
+  readOnly = false,
   go,
   registerLeave,
 }: {
@@ -62,6 +63,7 @@ export function EndpointsPage({
   endpointId: string | undefined;
   tab: Tab;
   caseKey: string | undefined;
+  readOnly?: boolean;
   go: (href: string, replace?: boolean) => void;
   registerLeave: (ask: (then: () => void) => void) => () => void;
 }) {
@@ -272,7 +274,7 @@ export function EndpointsPage({
   }
 
   async function save(): Promise<boolean> {
-    if (draft === null || groups === null || saving) {
+    if (readOnly || draft === null || groups === null || saving) {
       return false;
     }
     const problem = draftIssue(draft);
@@ -480,14 +482,16 @@ export function EndpointsPage({
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
-          {!showEmpty(groups, endpointId) && (
+          {!readOnly && !showEmpty(groups, endpointId) && (
             <button type="button" className="primary" onClick={openCreate}>
               New endpoint
             </button>
           )}
-          <button type="button" className="quiet" onClick={() => setFolderDialog({ id: null, name: "" })}>
-            New folder
-          </button>
+          {!readOnly && (
+            <button type="button" className="quiet" onClick={() => setFolderDialog({ id: null, name: "" })}>
+              New folder
+            </button>
+          )}
         </div>
         {search.trim() !== "" && filtered.length === 0 ? (
           <p className="help">No endpoint matches that search.</p>
@@ -545,9 +549,11 @@ export function EndpointsPage({
         {showEmpty(groups, endpointId) && (
           <div className="empty">
             <p className="empty-title">No endpoints yet.</p>
-            <button type="button" className="primary" onClick={openCreate}>
-              New endpoint
-            </button>
+            {!readOnly && (
+              <button type="button" className="primary" onClick={openCreate}>
+                New endpoint
+              </button>
+            )}
           </div>
         )}
         {draft && selected && (
@@ -569,6 +575,7 @@ export function EndpointsPage({
                 <select
                   id="endpoint-method"
                   value={draft.method}
+                  disabled={readOnly}
                   onChange={(event) => update({ method: event.target.value })}
                 >
                   {METHODS.map((method) => (
@@ -582,6 +589,7 @@ export function EndpointsPage({
                   id="endpoint-path"
                   className="mono"
                   value={draft.path}
+                  disabled={readOnly}
                   onChange={(event) => update({ path: event.target.value.trim() })}
                 />
               </label>
@@ -591,11 +599,12 @@ export function EndpointsPage({
                 aria-checked={draft.enabled}
                 aria-label="Enabled"
                 className={draft.enabled ? "switch on" : "switch"}
+                disabled={readOnly}
                 onClick={() => update({ enabled: !draft.enabled })}
               >
                 {draft.enabled ? "On" : "Off"}
               </button>
-              <details className="more">
+              {!readOnly && <details className="more">
                 <summary>More</summary>
                 <button type="button" onClick={duplicate}>
                   Duplicate
@@ -623,15 +632,17 @@ export function EndpointsPage({
                 <button type="button" className="text danger" onClick={askDelete}>
                   Delete endpoint
                 </button>
-              </details>
-              <button
-                type="button"
-                className={dirty ? "primary" : "quiet"}
-                disabled={!dirty || saving}
-                onClick={() => void save()}
-              >
-                {saving ? "Saving…" : dirty ? "Save" : "Saved"}
-              </button>
+              </details>}
+              {!readOnly && (
+                <button
+                  type="button"
+                  className={dirty ? "primary" : "quiet"}
+                  disabled={!dirty || saving}
+                  onClick={() => void save()}
+                >
+                  {saving ? "Saving…" : dirty ? "Save" : "Saved"}
+                </button>
+              )}
             </div>
             {dirty && <p className="unsaved">Unsaved changes</p>}
             {issue !== "" && (
@@ -651,9 +662,11 @@ export function EndpointsPage({
                   {caseLabel(draft, item)}
                 </button>
               ))}
-              <button type="button" className="quiet" onClick={addCase}>
-                Add case
-              </button>
+              {!readOnly && (
+                <button type="button" className="quiet" onClick={addCase}>
+                  Add case
+                </button>
+              )}
             </div>
             <div
               className="tabs"

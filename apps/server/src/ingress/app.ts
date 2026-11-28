@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { access } from "node:fs/promises";
 import { getAsset, getProjectBySlug, listMatchCandidates, type AppDatabase } from "@mockrathon/db";
+import { loadInstallSettings } from "../control/install-settings.js";
 import {
   DEFAULT_MAX_MATCH_BODY_BYTES,
   HARD_MAX_MATCH_BODY_BYTES,
@@ -38,12 +39,24 @@ export function createIngress(db: AppDatabase, loggerOrOptions: boolean | Runtim
     { parseAs: "buffer", bodyLimit: HARD_MAX_MATCH_BODY_BYTES },
     (_request, rawBody, done) => {
       const bytes = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody);
-      const truncated = bytes.length > DEFAULT_MAX_MATCH_BODY_BYTES;
-      done(null, {
-        bytes: truncated ? bytes.subarray(0, DEFAULT_MAX_MATCH_BODY_BYTES) : bytes,
-        truncated,
-        byteLength: bytes.length,
-      });
+      void loadInstallSettings(db)
+        .then((settings) => {
+          const cap = settings.max_match_body_bytes;
+          const truncated = bytes.length > cap;
+          done(null, {
+            bytes: truncated ? bytes.subarray(0, cap) : bytes,
+            truncated,
+            byteLength: bytes.length,
+          });
+        })
+        .catch(() => {
+          const truncated = bytes.length > DEFAULT_MAX_MATCH_BODY_BYTES;
+          done(null, {
+            bytes: truncated ? bytes.subarray(0, DEFAULT_MAX_MATCH_BODY_BYTES) : bytes,
+            truncated,
+            byteLength: bytes.length,
+          });
+        });
     },
   );
   app.route({
@@ -122,7 +135,7 @@ async function handle(
     return authRejected(reply, mock.id, auth);
   }
   if (mock.response_mode === "script") {
-    return respondWithScript(sandbox, project, mock, request, target.path, captured, reply);
+    return respondWithScript(db, sandbox, project, mock, request, target.path, captured, reply);
   }
   const headers = readHeaders(mock.response_headers_json);
   let contentType = defaultContentType(mock.body_kind);
@@ -164,6 +177,7 @@ async function handle(
 }
 
 async function respondWithScript(
+  db: AppDatabase,
   sandbox: Sandbox,
   project: { id: string; slug: string; settings_json: string },
   mock: {
@@ -180,7 +194,18 @@ async function respondWithScript(
   captured: LoggedBody | undefined,
   reply: FastifyReply,
 ) {
-  const limits = scriptLimits(project.settings_json);
+  const install = await loadInstallSettings(db).catch(() => undefined);
+  const limits = scriptLimits(
+    project.settings_json,
+    install === undefined
+      ? undefined
+      : {
+          timeoutDefault: install.script_timeout_ms_default,
+          timeoutMax: install.script_timeout_ms_max,
+          memoryDefault: install.script_memory_mb_default,
+          memoryMax: install.script_memory_mb_max,
+        },
+  );
   const outcome = await sandbox.run({
     source: mock.script_source ?? "",
     timeoutMs: limits.timeoutMs,

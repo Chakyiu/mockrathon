@@ -7,15 +7,26 @@ export const SCRIPT_BODY_MAX_BYTES = 1024 * 1024;
 // Keep in step with script_source on the control schema.
 export const SCRIPT_SOURCE_MAX_CHARS = 100_000;
 
-export function clampTimeout(value: unknown, fallback = SCRIPT_TIMEOUT_MS_DEFAULT): number {
-  return clamp(value, fallback, 1, SCRIPT_TIMEOUT_MS_MAX);
+export function clampTimeout(
+  value: unknown,
+  fallback = SCRIPT_TIMEOUT_MS_DEFAULT,
+  max = SCRIPT_TIMEOUT_MS_MAX,
+): number {
+  return clamp(value, fallback, 1, max);
 }
 
-export function clampMemory(value: unknown, fallback = SCRIPT_MEMORY_MB_DEFAULT): number {
-  return clamp(value, fallback, SCRIPT_MEMORY_MB_MIN, SCRIPT_MEMORY_MB_MAX);
+export function clampMemory(
+  value: unknown,
+  fallback = SCRIPT_MEMORY_MB_DEFAULT,
+  max = SCRIPT_MEMORY_MB_MAX,
+): number {
+  return clamp(value, fallback, SCRIPT_MEMORY_MB_MIN, max);
 }
 
-export function scriptLimits(settingsJson: string): { timeoutMs: number; memoryMb: number } {
+export function scriptLimits(
+  settingsJson: string,
+  caps?: { timeoutDefault: number; timeoutMax: number; memoryDefault: number; memoryMax: number },
+): { timeoutMs: number; memoryMb: number } {
   let record: Record<string, unknown> = {};
   try {
     const parsed: unknown = JSON.parse(settingsJson);
@@ -26,8 +37,8 @@ export function scriptLimits(settingsJson: string): { timeoutMs: number; memoryM
     record = {};
   }
   return {
-    timeoutMs: clampTimeout(record.script_timeout_ms),
-    memoryMb: clampMemory(record.script_memory_mb),
+    timeoutMs: clampTimeout(record.script_timeout_ms, caps?.timeoutDefault, caps?.timeoutMax),
+    memoryMb: clampMemory(record.script_memory_mb, caps?.memoryDefault, caps?.memoryMax),
   };
 }
 

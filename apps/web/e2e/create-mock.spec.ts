@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,12 +8,31 @@ const png = Buffer.from(
   "base64",
 );
 
+async function openBuilder(page: Page): Promise<void> {
+  await page.goto("/");
+  const install = page.getByRole("button", { name: "Create install" });
+  const signIn = page.getByRole("button", { name: "Sign in" });
+  const ready = page.getByRole("button", { name: "New endpoint" });
+  await expect(install.or(signIn).or(ready)).toBeVisible();
+  if (await install.isVisible()) {
+    await page.getByLabel("Name", { exact: true }).fill("Local owner");
+    await page.getByLabel("Email").fill("owner@example.com");
+    await page.getByLabel("Password", { exact: true }).fill("password-password");
+    await page.getByLabel("Confirm password").fill("password-password");
+    await page.getByLabel("Workspace name").fill("Shop");
+    await install.click();
+    return;
+  }
+  if (await signIn.isVisible()) {
+    await page.getByLabel("Email").fill("owner@example.com");
+    await page.getByLabel("Password", { exact: true }).fill("password-password");
+    await signIn.click();
+  }
+}
+
 test.describe.serial("builder", () => {
   test("creates a JSON mock that ingress returns", async ({ page, request }) => {
-    await page.goto("/");
-    await page.getByLabel("Name").fill("Shop");
-    await page.getByLabel("Slug").fill("shop");
-    await page.getByRole("button", { name: "Create workspace" }).click();
+    await openBuilder(page);
     await page.getByRole("button", { name: "New endpoint" }).click();
     await page.getByLabel("Path").fill("/items/:id");
     await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -31,13 +50,7 @@ test.describe.serial("builder", () => {
   });
 
   test("uploads a png and shows a preview", async ({ page }) => {
-    await page.goto("/");
-    const name = page.getByLabel("Name");
-    if (await name.isVisible()) {
-      await name.fill("Shop");
-      await page.getByLabel("Slug").fill("shop");
-      await page.getByRole("button", { name: "Create workspace" }).click();
-    }
+    await openBuilder(page);
     await page.getByRole("link", { name: "Files", exact: true }).click();
     const file = join(fileURLToPath(new URL(".", import.meta.url)), "pixel.png");
     writeFileSync(file, png);

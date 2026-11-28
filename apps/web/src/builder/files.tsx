@@ -3,7 +3,7 @@ import { ApiError, api, type Project } from "../api";
 import { Dialog } from "../dialog";
 import { DEFAULT_MAX_ASSET_BYTES, formatBytes, isPreviewable, type AssetRef, type ServerMock } from "../model";
 
-export function FilesPage({ project }: { project: Project }) {
+export function FilesPage({ project, readOnly = false }: { project: Project; readOnly?: boolean }) {
   const [assets, setAssets] = useState<AssetRef[] | null>(null);
   const [mocks, setMocks] = useState<ServerMock[]>([]);
   const [error, setError] = useState("");
@@ -63,10 +63,12 @@ export function FilesPage({ project }: { project: Project }) {
     <section className="page">
       <header className="page-head">
         <h1>Files</h1>
+        {!readOnly && (
         <label className="primary file-button">
           {busy ? "Uploading…" : "Upload file"}
           <input
             type="file"
+            aria-label="Upload file"
             disabled={busy}
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -77,6 +79,7 @@ export function FilesPage({ project }: { project: Project }) {
             }}
           />
         </label>
+        )}
       </header>
       {error !== "" && (
         <p className="issue" role="alert">
@@ -110,9 +113,11 @@ export function FilesPage({ project }: { project: Project }) {
                 ) : (
                   <p>No inline preview.</p>
                 )}
+                {!readOnly && (
                 <button type="button" className="quiet" onClick={() => setPending(asset)}>
                   Delete
                 </button>
+                )}
               </li>
             );
           })}

@@ -3,7 +3,9 @@ import { DEFAULT_MAX_ASSET_BYTES } from "@mockrathon/shared";
 import multipart from "@fastify/multipart";
 import Fastify from "fastify";
 import { resolveRuntime, type RuntimeOptions } from "../runtime.js";
+import { registerGuard } from "./access.js";
 import { registerAuthRoutes } from "./auth.js";
+import { registerPlatformRoutes } from "./platform.js";
 import { registerAssetRoutes } from "./assets.js";
 import { registerFolderRoutes } from "./folders.js";
 import { registerLogRoutes } from "./logs.js";
@@ -27,6 +29,8 @@ export function createControl(db: AppDatabase, loggerOrOptions: boolean | Runtim
   app.get("/api/runtime", async () => ({
     ingress_origin: ingressOrigin(),
   }));
+  registerGuard(app, db);
+  registerPlatformRoutes(app, db);
   registerProjectRoutes(app, db, dataDir);
   registerLogRoutes(app, db);
   registerAuthRoutes(app, db);

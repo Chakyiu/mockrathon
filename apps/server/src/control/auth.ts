@@ -26,7 +26,6 @@ import { signJwt, unixNow } from "../ingress/jwt.js";
 import { sha256Hex } from "../ingress/secrets.js";
 import { findProject, invalid, missing, readJson } from "./resources.js";
 
-// shortcut: no platform auth until M7.
 export function registerAuthRoutes(app: FastifyInstance, db: AppDatabase): void {
   app.get<{ Params: { projectId: string } }>(
     "/api/projects/:projectId/auth-profiles",

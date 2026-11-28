@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import type { Project } from "../api";
+import type { Me, Project } from "../api";
+import { roleLabel } from "../admin/portal";
 import { useLeave } from "../leave";
 
 const NAV = [
@@ -16,8 +17,11 @@ export function Shell({
   projects,
   section,
   origin,
+  me,
+  readOnly,
   onSwitch,
   onCreate,
+  onSignOut,
   go,
   children,
 }: {
@@ -25,14 +29,20 @@ export function Shell({
   projects: Project[];
   section: string;
   origin: string;
+  me: Me;
+  readOnly: boolean;
   onSwitch: (id: string) => void;
   onCreate: () => void;
+  onSignOut: () => void;
   go: (href: string, replace?: boolean) => void;
   children: ReactNode;
 }) {
   const leave = useLeave();
   const [menuOpen, setMenuOpen] = useState(false);
   const base = `${origin}/p/${project.slug}`;
+  const role = me.memberships.find((item) => item.project_id === project.id)?.role;
+  const canAdmin = me.is_system_admin || me.memberships.some((item) => item.role === "owner" || item.role === "admin");
+  const adminHref = me.is_system_admin ? "/admin/people" : "/admin/workspaces";
   const open = (href: string) => leave(() => go(href));
   return (
     <div className="app">
@@ -95,7 +105,26 @@ export function Shell({
         >
           Live
         </a>
-        <span className="account">Local owner</span>
+        <details className="account">
+          <summary>{me.display_name}</summary>
+          <div className="account-panel">
+            <p>{role ? roleLabel(role) : me.is_system_admin ? "System admin" : "Signed in"}</p>
+            {canAdmin && (
+              <a
+                href={adminHref}
+                onClick={(event) => {
+                  event.preventDefault();
+                  leave(() => go(adminHref));
+                }}
+              >
+                Admin
+              </a>
+            )}
+            <button type="button" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        </details>
         <button type="button" className="menu-button" onClick={() => setMenuOpen((open) => !open)}>
           Menu
         </button>
@@ -117,7 +146,10 @@ export function Shell({
             </a>
           ))}
         </nav>
-        <main>{children}</main>
+        <main>
+          {readOnly && <p className="help view-note">Viewer access. You can look and send a test. Saving is turned off.</p>}
+          {children}
+        </main>
       </div>
     </div>
   );

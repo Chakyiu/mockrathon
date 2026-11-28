@@ -5,7 +5,6 @@ import { getProject, listRequestLogs, type AppDatabase } from "@mockrathon/db";
 import { subscribeTraffic, toRequestLog } from "../traffic.js";
 import { findProject, invalid, missing } from "./resources.js";
 
-// shortcut: no platform auth until M7. The history route and the tail use the same open control API.
 export function registerLogRoutes(app: FastifyInstance, db: AppDatabase): void {
   void app.register(async (instance) => {
     await instance.register(websocket);

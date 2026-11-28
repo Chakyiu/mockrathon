@@ -19,7 +19,7 @@ The app listens on two ports, published on loopback:
 
 SQLite is the file `/data/mockrathon.db` on the `mockrathon-data` volume. A mock with `"response_mode": "script"` runs `function handle(request)` in a child process. The default limit is 250 ms and 16 MB; project settings `script_timeout_ms` and `script_memory_mb` can raise that up to 2000 ms and 64 MB. A timeout, thrown error, or memory abort is HTTP 500 `{"error":"script_failed"}` with `X-Mockrathon-Script-Error: 1`, and the process keeps serving.
 
-The Mock Builder is served on the control port: open `http://127.0.0.1:8088`. Each ingress call is stored on that project. `GET /api/projects/:projectId/request-logs` lists them newest first (`limit`, `cursor`), and `GET /ws/projects/:projectId/traffic` tails new calls. Stored headers omit `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, and `X-Api-Key`, plus the project's configured API-key header or query name. Logs older than 14 days are deleted hourly; a project's `request_log_retention_days` setting overrides that. Admin and OpenAPI import are later milestones.
+The Mock Builder is served on the control port: open `http://127.0.0.1:8088`. The first visit creates the install (name, email, a password of at least 12 characters, and a workspace). Later visits sign in. The session cookie lasts 14 days. Set `MOCKRATHON_BOOTSTRAP_EMAIL` and `MOCKRATHON_BOOTSTRAP_PASSWORD` to create that admin when the database has no users. Admin covers people, fixed project roles (owner, admin, editor, viewer), management keys, and install limits. A platform API key authorizes the control API as `Authorization: Bearer mr_...`. Each ingress call is stored on that project. `GET /api/projects/:projectId/request-logs` lists them newest first (`limit`, `cursor`), and `GET /ws/projects/:projectId/traffic` tails new calls. Stored headers omit `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, and `X-Api-Key`, plus the project's configured API-key header or query name. Logs older than 14 days are deleted hourly; a project's `request_log_retention_days` setting overrides that. OpenAPI import and Postgres are later milestones.
 
 ## Builder
 
@@ -43,18 +43,23 @@ The image listens on the same ports as above and stores SQLite under `/data`. Mo
 
 ## Create a mock
 
+Sign in through the browser, or create a management key under Admin and send it as `Authorization: Bearer mr_...`.
+
 ```bash
 curl -s -X POST http://127.0.0.1:8088/api/projects \
   -H "content-type: application/json" \
+  -H "authorization: Bearer mr_your_key" \
   -d "{\"name\":\"Shop\",\"slug\":\"shop\"}"
 
 curl -s -X POST http://127.0.0.1:8088/api/projects/PROJECT_ID/mocks \
   -H "content-type: application/json" \
+  -H "authorization: Bearer mr_your_key" \
   -d "{\"name\":\"Item\",\"method\":\"GET\",\"path_template\":\"/items/:id\",\"body\":{\"ok\":true}}"
 
 curl -s http://127.0.0.1:8080/p/shop/items/42
 
 curl -s -X POST http://127.0.0.1:8088/api/projects/PROJECT_ID/mocks \
   -H "content-type: application/json" \
+  -H "authorization: Bearer mr_your_key" \
   -d "{\"name\":\"Echo\",\"method\":\"GET\",\"path_template\":\"/items/:id\",\"response_mode\":\"script\",\"script_source\":\"function handle(request) { return { body: { id: request.params.id } }; }\"}"
 ```
