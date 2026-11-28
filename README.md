@@ -5,3 +5,16 @@ Mockrathon is a self-hosted developer tool for creating, managing, and testing m
 Phase 1 technical plan: [docs/phase-1-architecture.md](docs/phase-1-architecture.md).
 
 Phase 1 UI direction for the Mock Builder and Admin Portal: [docs/design/README.md](docs/design/README.md). Open the HTML prototypes in `docs/design/prototypes/` in a browser.
+
+## Run
+
+```bash
+docker compose up --build
+```
+
+The app listens on two ports, published on loopback:
+
+- Ingress `http://127.0.0.1:8080` — mock traffic. With no mocks configured, every request is `404` `{"error":"no_mock_matched"}` and `X-Mockrathon-Matched: no`.
+- Control `http://127.0.0.1:8088/health` — `200` `{"status":"ok"}`.
+
+SQLite is the file `/data/mockrathon.db` on the `mockrathon-data` volume. The script sandbox is not loaded. The builder and admin screens are later milestones.

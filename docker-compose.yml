@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    environment:
+      MOCKRATHON_DATA_DIR: /data
+      DATABASE_URL: sqlite:///data/mockrathon.db
+      NODE_OPTIONS: --no-node-snapshot
+    volumes:
+      - mockrathon-data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8088:8088"
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:17-alpine
+volumes:
+  mockrathon-data:
