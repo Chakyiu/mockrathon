@@ -96,4 +96,38 @@ test.describe.serial("builder", () => {
     await expect(page.getByRole("button", { name: "GET /health" })).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
+
+  test("closes the endpoint list at responsive widths", async ({ page }) => {
+    await openBuilder(page);
+    await page.getByRole("button", { name: "New endpoint" }).click();
+    await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/responsive-source");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await page.getByRole("button", { name: "New endpoint" }).click();
+    await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/responsive-target");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    for (const width of [1000, 500]) {
+      await page.setViewportSize({ width, height: 800 });
+      const toggle = page.getByRole("button", { name: "Endpoints" });
+      const list = page.locator(".list");
+      const close = list.getByRole("button", { name: "Close" });
+
+      await expect(toggle).toBeVisible();
+      await toggle.click();
+      await expect(list).toHaveClass(/open/);
+      await expect(close).toBeVisible();
+      await close.click();
+      await expect(list).not.toHaveClass(/open/);
+
+      await toggle.click();
+      await expect(list).toHaveClass(/open/);
+      const target = width === 1000 ? "GET /responsive-source" : "GET /responsive-target";
+      await list.getByRole("button", { name: target }).click();
+      await expect(list).not.toHaveClass(/open/);
+    }
+  });
 });
