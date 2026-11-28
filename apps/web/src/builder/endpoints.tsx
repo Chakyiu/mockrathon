@@ -1,0 +1,1649 @@
+import { useEffect, useRef, useState } from "react";
+import { isPathTemplate } from "@mockrathon/shared";
+import { ApiError, api, type Project } from "../api";
+import { Dialog } from "../dialog";
+import { WellEditor } from "../monaco";
+import {
+  METHODS,
+  TABS,
+  authConfig,
+  blankCase,
+  blankDraft,
+  caseBody,
+  caseLabel,
+  contentTypeFor,
+  draftIssue,
+  duplicatePath,
+  formatBytes,
+  formatJson,
+  groupDrafts,
+  isPreviewable,
+  jsonIssue,
+  kindLabel,
+  pathParams,
+  tryUrl,
+  xmlIssue,
+  DEFAULT_MAX_ASSET_BYTES,
+  type AssetRef,
+  type AuthState,
+  type CaseDraft,
+  type Draft,
+  type Folder,
+  type Format,
+  type Header,
+  type Predicate,
+  type Profile,
+  type Tab,
+} from "../model";
+import { AuthFields } from "./auth-fields";
+
+type Sample = {
+  params: Record<string, string>;
+  query: string;
+  headerRows: Header[];
+  body: string;
+};
+
+type TryResult =
+  | { ok: true; status: number; ms: number; label: string; body: string }
+  | { ok: false; message: string };
+
+export function EndpointsPage({
+  project,
+  origin,
+  endpointId,
+  tab,
+  caseKey,
+  go,
+  registerLeave,
+}: {
+  project: Project;
+  origin: string;
+  endpointId: string | undefined;
+  tab: Tab;
+  caseKey: string | undefined;
+  go: (href: string, replace?: boolean) => void;
+  registerLeave: (ask: (then: () => void) => void) => () => void;
+}) {
+  const [groups, setGroups] = useState<Draft[] | null>(null);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [assets, setAssets] = useState<AssetRef[]>([]);
+  const [loadError, setLoadError] = useState("");
+  const [loadTick, setLoadTick] = useState(0);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [savedJson, setSavedJson] = useState("");
+  const [missing, setMissing] = useState(false);
+  const [issue, setIssue] = useState("");
+  const [banner, setBanner] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+  const [listOpen, setListOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newMethod, setNewMethod] = useState("GET");
+  const [newPath, setNewPath] = useState("");
+  const [pathError, setPathError] = useState("");
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [confirm, setConfirm] = useState<{ title: string; body: string; confirm: string; run: () => void } | null>(
+    null,
+  );
+  const [folderDialog, setFolderDialog] = useState<{ id: string | null; name: string } | null>(null);
+  const [sample, setSample] = useState<Sample>({ params: {}, query: "", headerRows: [], body: "" });
+  const [tryResult, setTryResult] = useState<TryResult | null>(null);
+  const [sending, setSending] = useState(false);
+  const [minted, setMinted] = useState("");
+  const holdNew = useRef(false);
+  const pendingRef = useRef<(() => void) | null>(null);
+  const draftRef = useRef(draft);
+  const savedRef = useRef(savedJson);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const saveRef = useRef<() => Promise<boolean>>(async () => false);
+  const sendRef = useRef<() => Promise<void>>(async () => undefined);
+  draftRef.current = draft;
+  savedRef.current = savedJson;
+  const dirty = draft !== null && JSON.stringify(draft) !== savedJson;
+
+  useEffect(() => {
+    let cancel = false;
+    setGroups(null);
+    setLoadError("");
+    Promise.all([api.mocks(project.id), api.folders(project.id), api.profiles(project.id), api.assets(project.id)])
+      .then(([mocks, nextFolders, nextProfiles, nextAssets]) => {
+        if (cancel) {
+          return;
+        }
+        setGroups(groupDrafts(mocks, nextProfiles, nextAssets));
+        setFolders(nextFolders);
+        setProfiles(nextProfiles);
+        setAssets(nextAssets);
+      })
+      .catch((error: unknown) => {
+        if (!cancel) {
+          setLoadError(error instanceof Error ? error.message : "Could not load.");
+        }
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [project.id, loadTick]);
+
+  useEffect(() => {
+    if (groups === null) {
+      return;
+    }
+    if (endpointId === "new") {
+      if (holdNew.current) {
+        return;
+      }
+      go(`/w/${project.id}/endpoints`, true);
+      return;
+    }
+    holdNew.current = false;
+    if (endpointId === undefined) {
+      const first = groups[0]?.cases.at(-1)?.id;
+      if (first) {
+        go(endpointHref(project.id, first), true);
+      } else {
+        setDraft(null);
+        setSavedJson("");
+      }
+      return;
+    }
+    const found = groups.find((group) => group.cases.some((item) => item.id === endpointId));
+    if (found === undefined) {
+      setDraft(null);
+      setMissing(true);
+      return;
+    }
+    setMissing(false);
+    const current = draftRef.current;
+    if (
+      current &&
+      JSON.stringify(current) !== savedRef.current &&
+      current.cases.some((item) => item.id === endpointId)
+    ) {
+      return;
+    }
+    const copy = structuredClone(found);
+    setDraft(copy);
+    setSavedJson(JSON.stringify(copy));
+  }, [groups, endpointId, go, project.id]);
+
+  useEffect(() => {
+    setSample({ params: {}, query: "", headerRows: [], body: "" });
+    setTryResult(null);
+  }, [endpointId]);
+
+  useEffect(() => {
+    const ask = (then: () => void) => {
+      if (JSON.stringify(draftRef.current) === savedRef.current || draftRef.current === null) {
+        then();
+        return;
+      }
+      pendingRef.current = then;
+      setLeaveOpen(true);
+    };
+    return registerLeave(ask);
+  }, [registerLeave]);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [dirty]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void saveRef.current();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && (tab === "test" || tab === "script")) {
+        event.preventDefault();
+        void sendRef.current();
+      }
+      if (event.key === "/" && !typing(event.target)) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tab]);
+
+  function href(id: string, nextTab: Tab = tab, nextCase?: string): string {
+    const params = new URLSearchParams();
+    if (nextTab !== "respond") {
+      params.set("tab", nextTab);
+    }
+    if (nextCase) {
+      params.set("case", nextCase);
+    }
+    const query = params.toString();
+    return `/w/${project.id}/endpoints/${id}${query ? `?${query}` : ""}`;
+  }
+
+  function askLeave(then: () => void): void {
+    if (!dirty) {
+      then();
+      return;
+    }
+    pendingRef.current = then;
+    setLeaveOpen(true);
+  }
+
+  function discard(): void {
+    holdNew.current = false;
+    if (endpointId === "new") {
+      setDraft(null);
+      setSavedJson("");
+      go(`/w/${project.id}/endpoints`, true);
+      return;
+    }
+    const found = groups?.find((group) => group.cases.some((item) => item.id === endpointId));
+    if (found) {
+      const copy = structuredClone(found);
+      setDraft(copy);
+      setSavedJson(JSON.stringify(copy));
+    }
+  }
+
+  function leaveDiscard(): void {
+    const then = pendingRef.current;
+    pendingRef.current = null;
+    setLeaveOpen(false);
+    discard();
+    then?.();
+  }
+
+  async function leaveSave(): Promise<void> {
+    const then = pendingRef.current;
+    pendingRef.current = null;
+    setLeaveOpen(false);
+    if (await save()) {
+      then?.();
+    }
+  }
+
+  async function save(): Promise<boolean> {
+    if (draft === null || groups === null || saving) {
+      return false;
+    }
+    const problem = draftIssue(draft);
+    if (problem) {
+      setBanner("");
+      setIssue(problem.message);
+      go(href(endpointId ?? "new", problem.tab), true);
+      requestAnimationFrame(() => document.getElementById("editor-status")?.focus());
+      return false;
+    }
+    const clash = groups.some(
+      (group) =>
+        group.method === draft.method &&
+        group.path === draft.path &&
+        !group.cases.some((item) => draft.cases.some((current) => current.id !== null && current.id === item.id)),
+    );
+    if (clash) {
+      setIssue(`${draft.method} ${draft.path} already exists.`);
+      return false;
+    }
+    setSaving(true);
+    setIssue("");
+    setBanner("");
+    const nextCases: CaseDraft[] = [];
+    try {
+      for (let index = 0; index < draft.cases.length; index += 1) {
+        const item = draft.cases[index];
+        const body = caseBody(draft, item, index);
+        const saved = item.id
+          ? await api.updateMock(project.id, item.id, body)
+          : await api.createMock(project.id, body);
+        const withAuth = await persistAuth(saved.id, item.auth);
+        nextCases.push({ ...item, id: saved.id, key: item.key, auth: withAuth, name: String(body.name) });
+      }
+      for (const id of draft.removedIds) {
+        await api.deleteMock(project.id, id);
+      }
+      const savedDraft: Draft = { ...draft, cases: nextCases, removedIds: [] };
+      const copy = structuredClone(savedDraft);
+      const others = groups.filter(
+        (group) =>
+          !group.cases.some((item) => nextCases.some((current) => current.id === item.id)) &&
+          !(group.method === draft.method && group.path === draft.path),
+      );
+      setGroups([...others, copy]);
+      setDraft(copy);
+      setSavedJson(JSON.stringify(copy));
+      holdNew.current = false;
+      const anchor = copy.cases.at(-1)?.id;
+      if (anchor) {
+        go(href(anchor, tab, caseKey), true);
+      }
+      return true;
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : "The database is locked.";
+      setBanner(message);
+      if (nextCases.length > 0) {
+        const pending = draft.cases.slice(nextCases.length);
+        setDraft({ ...draft, cases: [...nextCases, ...pending] });
+      }
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+  saveRef.current = save;
+
+  async function persistAuth(mockId: string, auth: AuthState): Promise<AuthState> {
+    if (auth.mode === "inherit") {
+      await api.updateMock(project.id, mockId, { auth_mode: "inherit", auth_profile_id: null });
+      return auth;
+    }
+    const config = authConfig(auth);
+    if (!config.ok) {
+      throw new ApiError(config.message, 400);
+    }
+    const name = draft ? `${draft.method} ${draft.path}` : "Endpoint";
+    const profileId = auth.profileId
+      ? auth.profileId
+      : (
+          await api.createProfile(project.id, {
+            name,
+            kind: auth.mode,
+            mock_id: mockId,
+            config: config.config,
+          })
+        ).id;
+    if (auth.profileId) {
+      await api.updateProfile(project.id, profileId, { name, kind: auth.mode, config: config.config });
+    }
+    await api.updateMock(project.id, mockId, { auth_mode: "profile", auth_profile_id: profileId });
+    return { ...auth, profileId };
+  }
+
+  async function send(): Promise<void> {
+    if (draft === null) {
+      return;
+    }
+    if (JSON.stringify(draft) !== savedRef.current) {
+      setTryResult({ ok: false, message: "Save before sending. Callers do not see this draft yet." });
+      return;
+    }
+    const url = tryUrl(origin, project.slug, draft.path, sample.params, sample.query);
+    const headers = new Headers();
+    for (const row of sample.headerRows) {
+      if (row.name.trim() !== "") {
+        headers.set(row.name.trim(), row.value);
+      }
+    }
+    setSending(true);
+    const started = performance.now();
+    try {
+      const response = await fetch(url, {
+        method: draft.method,
+        headers,
+        body: draft.method === "GET" || draft.method === "HEAD" ? undefined : sample.body,
+      });
+      const text = await response.text();
+      const matched = response.headers.get("x-mockrathon-mock-id");
+      const matchedCase = draft.cases.find((item) => item.id === matched);
+      let body = text;
+      if ((response.headers.get("content-type") ?? "").includes("json") && text !== "") {
+        try {
+          body = JSON.stringify(JSON.parse(text) as unknown, null, 2);
+        } catch {
+          body = text;
+        }
+      }
+      setTryResult({
+        ok: true,
+        status: response.status,
+        ms: Math.round(performance.now() - started),
+        label: matchedCase ? caseLabel(draft, matchedCase) : "Unmatched",
+        body,
+      });
+    } catch {
+      setTryResult({
+        ok: false,
+        message: dirty
+          ? `The mock server did not answer at ${origin}. Your draft is still unsaved.`
+          : "The mock server did not answer.",
+      });
+    } finally {
+      setSending(false);
+    }
+  }
+  sendRef.current = send;
+
+  function update(patch: Partial<Draft>): void {
+    setDraft((current) => (current ? { ...current, ...patch } : current));
+  }
+
+  function updateCase(key: string, patch: Partial<CaseDraft>): void {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            cases: current.cases.map((item) => (item.key === key ? { ...item, ...patch } : item)),
+          }
+        : current,
+    );
+  }
+
+  function selectedCase(): CaseDraft | undefined {
+    if (draft === null) {
+      return undefined;
+    }
+    return draft.cases.find((item) => item.key === caseKey) ?? draft.cases.at(-1);
+  }
+
+  const selected = selectedCase();
+  const routeId = endpointId ?? "new";
+  const defaultProfile = profiles.find((profile) => profile.mock_id === null);
+
+  if (loadError !== "") {
+    return (
+      <div className="page">
+        <p role="alert">Could not load {project.name}. {loadError}</p>
+        <button type="button" className="primary" onClick={() => setLoadTick((tick) => tick + 1)}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+  if (groups === null) {
+    return <p className="loading">Loading {project.name}…</p>;
+  }
+
+  const rows = rowsFor(groups, draft, endpointId);
+  const filtered = rows.filter((row) => {
+    const hay = `${row.method} ${row.path}`.toLowerCase();
+    return hay.includes(search.trim().toLowerCase());
+  });
+
+  return (
+    <div className="work">
+      <aside className={listOpen ? "list open" : "list"}>
+        <div className="list-head">
+          <label className="grow">
+            <span className="sr">Search endpoints</span>
+            <input
+              ref={searchRef}
+              value={search}
+              placeholder="Search method or path"
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          {!showEmpty(groups, endpointId) && (
+            <button type="button" className="primary" onClick={openCreate}>
+              New endpoint
+            </button>
+          )}
+          <button type="button" className="quiet" onClick={() => setFolderDialog({ id: null, name: "" })}>
+            New folder
+          </button>
+        </div>
+        {search.trim() !== "" && filtered.length === 0 ? (
+          <p className="help">No endpoint matches that search.</p>
+        ) : (
+          <>
+            {folders.map((folder, index) => (
+              <section key={folder.id}>
+                <header className="folder">
+                  <span>{folder.name}</span>
+                  <button type="button" className="quiet" onClick={() => void moveFolder(index, -1)}>
+                    Up
+                  </button>
+                  <button type="button" className="quiet" onClick={() => void moveFolder(index, 1)}>
+                    Down
+                  </button>
+                  <button type="button" className="quiet" onClick={() => setFolderDialog({ id: folder.id, name: folder.name })}>
+                    Rename
+                  </button>
+                  <button
+                    type="button"
+                    className="text danger"
+                    onClick={() =>
+                      setConfirm({
+                        title: `Delete ${folder.name}?`,
+                        body: "Endpoints in it become ungrouped.",
+                        confirm: "Delete",
+                        run: () => void removeFolder(folder.id),
+                      })
+                    }
+                  >
+                    Delete
+                  </button>
+                </header>
+                {filtered
+                  .filter((row) => row.folderId === folder.id)
+                  .map((row) => renderRow(row))}
+              </section>
+            ))}
+            {filtered.some((row) => row.folderId === null || !folders.some((folder) => folder.id === row.folderId)) && (
+              <section>
+                <header className="folder">Ungrouped</header>
+                {filtered
+                  .filter((row) => row.folderId === null || !folders.some((folder) => folder.id === row.folderId))
+                  .map((row) => renderRow(row))}
+              </section>
+            )}
+          </>
+        )}
+      </aside>
+      <section className="editor">
+        <button type="button" className="list-toggle" onClick={() => setListOpen((open) => !open)}>
+          Endpoints
+        </button>
+        {missing && <p>That endpoint is not in {project.name}.</p>}
+        {showEmpty(groups, endpointId) && (
+          <div className="empty">
+            <p className="empty-title">No endpoints yet.</p>
+            <button type="button" className="primary" onClick={openCreate}>
+              New endpoint
+            </button>
+          </div>
+        )}
+        {draft && selected && (
+          <>
+            <h1 className="sr">
+              {draft.method} {draft.path}
+            </h1>
+            {banner !== "" && (
+              <div className="banner" role="alert">
+                <p>Could not save. {banner} Your changes are still on this page.</p>
+                <button type="button" className="primary" onClick={() => void save()}>
+                  Retry
+                </button>
+              </div>
+            )}
+            <div className="identity">
+              <label htmlFor="endpoint-method">
+                Method
+                <select
+                  id="endpoint-method"
+                  value={draft.method}
+                  onChange={(event) => update({ method: event.target.value })}
+                >
+                  {METHODS.map((method) => (
+                    <option key={method}>{method}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="grow" htmlFor="endpoint-path">
+                Path
+                <input
+                  id="endpoint-path"
+                  className="mono"
+                  value={draft.path}
+                  onChange={(event) => update({ path: event.target.value.trim() })}
+                />
+              </label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draft.enabled}
+                aria-label="Enabled"
+                className={draft.enabled ? "switch on" : "switch"}
+                onClick={() => update({ enabled: !draft.enabled })}
+              >
+                {draft.enabled ? "On" : "Off"}
+              </button>
+              <details className="more">
+                <summary>More</summary>
+                <button type="button" onClick={duplicate}>
+                  Duplicate
+                </button>
+                <button type="button" onClick={() => moveCase(-1)} disabled={selected.key === draft.cases.at(-1)?.key}>
+                  Move case up
+                </button>
+                <button type="button" onClick={() => moveCase(1)} disabled={selected.key === draft.cases.at(-1)?.key}>
+                  Move case down
+                </button>
+                <label>
+                  Folder
+                  <select
+                    value={draft.folderId ?? ""}
+                    onChange={(event) => update({ folderId: event.target.value === "" ? null : event.target.value })}
+                  >
+                    <option value="">Ungrouped</option>
+                    {folders.map((folder) => (
+                      <option key={folder.id} value={folder.id}>
+                        {folder.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className="text danger" onClick={askDelete}>
+                  Delete endpoint
+                </button>
+              </details>
+              <button
+                type="button"
+                className={dirty ? "primary" : "quiet"}
+                disabled={!dirty || saving}
+                onClick={() => void save()}
+              >
+                {saving ? "Saving…" : dirty ? "Save" : "Saved"}
+              </button>
+            </div>
+            {dirty && <p className="unsaved">Unsaved changes</p>}
+            {issue !== "" && (
+              <p id="editor-status" tabIndex={-1} className="issue" role="alert">
+                {issue}
+              </p>
+            )}
+            <div className="cases" role="tablist" aria-label="Cases">
+              {draft.cases.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={item.key === selected.key}
+                  onClick={() => go(href(routeId, tab, item.key), true)}
+                >
+                  {caseLabel(draft, item)}
+                </button>
+              ))}
+              <button type="button" className="quiet" onClick={addCase}>
+                Add case
+              </button>
+            </div>
+            <div
+              className="tabs"
+              role="tablist"
+              aria-label="Endpoint"
+              onKeyDown={(event) => {
+                const index = TABS.indexOf(tab);
+                if (event.key === "ArrowRight") {
+                  go(href(routeId, TABS[(index + 1) % TABS.length], selected.key), true);
+                }
+                if (event.key === "ArrowLeft") {
+                  go(href(routeId, TABS[(index - 1 + TABS.length) % TABS.length], selected.key), true);
+                }
+              }}
+            >
+              {TABS.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item}
+                  onClick={() => go(href(routeId, item, selected.key), true)}
+                >
+                  {item[0].toUpperCase() + item.slice(1)}
+                </button>
+              ))}
+            </div>
+            <div className="pane" role="tabpanel">
+              {tab === "match" && (
+                <MatchPane
+                  draft={draft}
+                  item={selected}
+                  onChange={(patch) => updateCase(selected.key, patch)}
+                />
+              )}
+              {tab === "respond" && (
+                <RespondPane
+                  projectId={project.id}
+                  item={selected}
+                  otherwise={selected.key === draft.cases.at(-1)?.key}
+                  onChange={(patch) => updateCase(selected.key, patch)}
+                  onFormat={(format) => changeFormat(selected, format)}
+                  onUploaded={(asset) => {
+                    setAssets((current) => [asset, ...current.filter((item) => item.id !== asset.id)]);
+                    updateCase(selected.key, { asset, format: "binary" });
+                  }}
+                  onFocusScript={() => go(href(routeId, "script", selected.key), true)}
+                />
+              )}
+              {tab === "script" && (
+                <ScriptPane
+                  draft={draft}
+                  item={selected}
+                  sample={sample}
+                  onScript={(script) => updateCase(selected.key, { script })}
+                  onSample={setSample}
+                  onRun={() => void send()}
+                  running={sending}
+                  result={tryResult}
+                />
+              )}
+              {tab === "auth" && (
+                <div className="stack">
+                  {selected.auth.mode === "inherit" && (
+                    <p className="help">
+                      {defaultProfile
+                        ? `${kindLabel(defaultProfile.kind)}, profile ${defaultProfile.name}.`
+                        : "No default profile. Callers are not checked."}{" "}
+                      <a
+                        href={`/w/${project.id}/auth`}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          askLeave(() => go(`/w/${project.id}/auth`));
+                        }}
+                      >
+                        Edit profile
+                      </a>
+                    </p>
+                  )}
+                  <AuthFields
+                    auth={selected.auth}
+                    allowInherit
+                    idPrefix="case-auth"
+                    onChange={(auth) => updateCase(selected.key, { auth })}
+                  />
+                  {selected.auth.mode === "jwt" && selected.auth.profileId && (
+                    <button type="button" className="quiet" onClick={() => void mint(selected.auth.profileId)}>
+                      Mint sample token
+                    </button>
+                  )}
+                  {minted !== "" && <pre className="mono well-inline">{minted}</pre>}
+                </div>
+              )}
+              {tab === "test" && (
+                <TestPane
+                  draft={draft}
+                  sample={sample}
+                  onSample={setSample}
+                  onSend={() => void send()}
+                  sending={sending}
+                  result={tryResult}
+                />
+              )}
+            </div>
+          </>
+        )}
+      </section>
+      {creating && (
+        <Dialog title="New endpoint" onClose={() => setCreating(false)}>
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              createEndpoint();
+            }}
+          >
+            <label htmlFor="new-method">
+              Method
+              <select id="new-method" value={newMethod} onChange={(event) => setNewMethod(event.target.value)}>
+                {METHODS.map((method) => (
+                  <option key={method}>{method}</option>
+                ))}
+              </select>
+            </label>
+            <label htmlFor="new-path">
+              Path
+              <input
+                id="new-path"
+                className="mono"
+                autoFocus
+                value={newPath}
+                onChange={(event) => {
+                  setNewPath(event.target.value);
+                  setPathError("");
+                }}
+              />
+            </label>
+            <p className="help">You can add cases after this.</p>
+            {pathError !== "" && <p className="issue">{pathError}</p>}
+            <div className="actions">
+              <button type="button" className="quiet" onClick={() => setCreating(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="primary">
+                Create
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+      {leaveOpen && draft && (
+        <Dialog title="Unsaved changes" onClose={() => setLeaveOpen(false)}>
+          <p>Save changes to {draft.method} {draft.path}?</p>
+          <div className="actions">
+            <button type="button" className="quiet" onClick={() => void leaveSave()}>
+              Save
+            </button>
+            <button type="button" className="quiet" onClick={leaveDiscard}>
+              Discard
+            </button>
+            <button type="button" className="primary" autoFocus onClick={() => setLeaveOpen(false)}>
+              Stay
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {confirm && (
+        <Dialog title={confirm.title} onClose={() => setConfirm(null)}>
+          <p>{confirm.body}</p>
+          <div className="actions">
+            <button type="button" className="quiet" autoFocus onClick={() => setConfirm(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="text danger"
+              onClick={() => {
+                const run = confirm.run;
+                setConfirm(null);
+                run();
+              }}
+            >
+              {confirm.confirm}
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {folderDialog && (
+        <Dialog title={folderDialog.id ? "Rename folder" : "New folder"} onClose={() => setFolderDialog(null)}>
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveFolder();
+            }}
+          >
+            <label htmlFor="folder-name">
+              Name
+              <input
+                id="folder-name"
+                autoFocus
+                value={folderDialog.name}
+                onChange={(event) => setFolderDialog({ ...folderDialog, name: event.target.value })}
+              />
+            </label>
+            <div className="actions">
+              <button type="button" className="quiet" onClick={() => setFolderDialog(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="primary">
+                {folderDialog.id ? "Rename" : "Create folder"}
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </div>
+  );
+
+  function renderRow(row: Draft) {
+    const open = row === draft || (endpointId !== "new" && row.cases.some((item) => item.id === endpointId));
+    return (
+      <button
+        key={row.cases.map((item) => item.key).join("-")}
+        type="button"
+        className={open ? "row selected" : "row"}
+        onClick={() => {
+          const id = row.cases.at(-1)?.id;
+          if (id === null || id === undefined) {
+            return;
+          }
+          askLeave(() => go(endpointHref(project.id, id)));
+        }}
+      >
+        <span className="mono">{row.method}</span>
+        <span className="mono grow">{row.path}</span>
+        {!row.enabled && <span className="off">Off</span>}
+      </button>
+    );
+  }
+
+  function openCreate(): void {
+    askLeave(() => {
+      setNewMethod("GET");
+      setNewPath("");
+      setPathError("");
+      setCreating(true);
+    });
+  }
+
+  function createEndpoint(): void {
+    const path = newPath.trim();
+    if (!isPathTemplate(path)) {
+      setPathError(path.startsWith("/") ? "That path is not a valid template." : "Add a path that starts with /.");
+      return;
+    }
+    if (groups?.some((group) => group.method === newMethod && group.path === path)) {
+      setPathError(`${newMethod} ${path} already exists.`);
+      return;
+    }
+    const next = blankDraft(newMethod, path);
+    holdNew.current = true;
+    setDraft(next);
+    setSavedJson("");
+    setCreating(false);
+    setMissing(false);
+    go(href("new", "respond", next.cases[0]?.key));
+  }
+
+  function addCase(): void {
+    if (draft === null) {
+      return;
+    }
+    const item = blankCase(`Case ${draft.cases.length}`);
+    const cases = draft.cases.slice();
+    cases.splice(cases.length - 1, 0, item);
+    update({ cases });
+    go(href(routeId, tab, item.key), true);
+  }
+
+  function moveCase(dir: -1 | 1): void {
+    if (draft === null || selected === undefined) {
+      return;
+    }
+    const index = draft.cases.findIndex((item) => item.key === selected.key);
+    const last = draft.cases.length - 1;
+    const target = index + dir;
+    if (index < 0 || index === last || target < 0 || target >= last) {
+      return;
+    }
+    const cases = draft.cases.slice();
+    const [item] = cases.splice(index, 1);
+    cases.splice(target, 0, item);
+    update({ cases });
+  }
+
+  function changeFormat(item: CaseDraft, format: Format): void {
+    const clears =
+      (item.format === "json" || item.format === "xml" || item.format === "text") &&
+      (format === "json" || format === "xml" || format === "text" || format === "none") &&
+      format !== item.format &&
+      item.bodyText.trim() !== "";
+    const apply = () => {
+      updateCase(item.key, {
+        format,
+        bodyText: clears ? "" : item.bodyText,
+        responseHeaders: contentTypeFor(format, item.responseHeaders, true),
+      });
+      if (format === "script") {
+        go(href(routeId, "script", item.key), true);
+      }
+    };
+    if (!clears) {
+      apply();
+      return;
+    }
+    const name = format === "none" ? "None" : format.toUpperCase();
+    setConfirm({
+      title: format === "none" ? "Clear the body?" : `Switch to ${name}?`,
+      body: format === "none" ? "Choosing None clears this body." : `Switching to ${name} clears this body.`,
+      confirm: "Switch",
+      run: apply,
+    });
+  }
+
+  function duplicate(): void {
+    if (draft === null || groups === null) {
+      return;
+    }
+    const taken = new Set(groups.filter((group) => group.method === draft.method).map((group) => group.path));
+    taken.add(draft.path);
+    const next = duplicatePath(draft.path, taken);
+    const copy: Draft = {
+      ...structuredClone(draft),
+      path: next,
+      removedIds: [],
+      cases: draft.cases.map((item) => ({
+        ...structuredClone(item),
+        key: crypto.randomUUID(),
+        id: null,
+        auth: { ...item.auth, profileId: null },
+      })),
+    };
+    holdNew.current = true;
+    setDraft(copy);
+    setSavedJson("");
+    go(href("new", tab, copy.cases.at(-1)?.key));
+  }
+
+  function askDelete(): void {
+    if (draft === null) {
+      return;
+    }
+    setConfirm({
+      title: `Delete ${draft.method} ${draft.path}?`,
+      body: "The log keeps past calls. This cannot be undone.",
+      confirm: "Delete",
+      run: () => void removeEndpoint(),
+    });
+  }
+
+  async function removeEndpoint(): Promise<void> {
+    if (draft === null) {
+      return;
+    }
+    const ids = [...draft.cases.map((item) => item.id), ...draft.removedIds].filter(
+      (id): id is string => id !== null,
+    );
+    for (const id of ids) {
+      await api.deleteMock(project.id, id);
+    }
+    setGroups((current) =>
+      current?.filter((group) => !group.cases.some((item) => ids.includes(item.id ?? ""))) ?? current,
+    );
+    holdNew.current = false;
+    setDraft(null);
+    setSavedJson("");
+    go(`/w/${project.id}/endpoints`, true);
+  }
+
+  async function moveFolder(index: number, dir: number): Promise<void> {
+    const target = index + dir;
+    if (target < 0 || target >= folders.length) {
+      return;
+    }
+    const next = folders.slice();
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    setFolders(next);
+    await Promise.all(next.map((folder, position) => api.updateFolder(project.id, folder.id, { position })));
+  }
+
+  async function saveFolder(): Promise<void> {
+    if (folderDialog === null || folderDialog.name.trim() === "") {
+      return;
+    }
+    if (folderDialog.id === null) {
+      const created = await api.createFolder(project.id, folderDialog.name.trim());
+      setFolders((current) => [...current, created]);
+    } else {
+      const updated = await api.updateFolder(project.id, folderDialog.id, { name: folderDialog.name.trim() });
+      setFolders((current) => current.map((folder) => (folder.id === updated.id ? updated : folder)));
+    }
+    setFolderDialog(null);
+  }
+
+  async function removeFolder(id: string): Promise<void> {
+    await api.deleteFolder(project.id, id);
+    setFolders((current) => current.filter((folder) => folder.id !== id));
+    setGroups((current) => current?.map((group) => (group.folderId === id ? { ...group, folderId: null } : group)) ?? current);
+    setDraft((current) => (current && current.folderId === id ? { ...current, folderId: null } : current));
+  }
+
+  async function mint(profileId: string | null): Promise<void> {
+    if (profileId === null) {
+      return;
+    }
+    const result = await api.mint(project.id, profileId);
+    setMinted(result.token);
+  }
+}
+
+function rowsFor(groups: Draft[], draft: Draft | null, endpointId: string | undefined): Draft[] {
+  const replaced = groups.map((group) => {
+    if (
+      draft &&
+      endpointId !== "new" &&
+      group.cases.some((item) => draft.cases.some((current) => current.id !== null && current.id === item.id))
+    ) {
+      return draft;
+    }
+    return group;
+  });
+  if (endpointId === "new" && draft) {
+    return [draft, ...replaced];
+  }
+  return replaced;
+}
+
+function showEmpty(groups: Draft[], endpointId: string | undefined): boolean {
+  return groups.length === 0 && endpointId !== "new";
+}
+
+function endpointHref(projectId: string, id: string): string {
+  return `/w/${projectId}/endpoints/${id}`;
+}
+
+function typing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    target.isContentEditable ||
+    target.closest(".monaco-editor") !== null
+  );
+}
+
+function MatchPane({
+  draft,
+  item,
+  onChange,
+}: {
+  draft: Draft;
+  item: CaseDraft;
+  onChange: (patch: Partial<CaseDraft>) => void;
+}) {
+  const otherwise = draft.cases.at(-1)?.key === item.key;
+  const params = pathParams(draft.path);
+  return (
+    <div className="stack">
+      <p className="help">Cases run from left to right. The first match wins. Otherwise runs last.</p>
+      {params.length > 0 && (
+        <p className="chips">
+          {params.map((name) => (
+            <span key={name} className="chip mono">
+              {name}
+            </span>
+          ))}
+        </p>
+      )}
+      {otherwise ? (
+        <p>No conditions. This runs when no earlier case matches.</p>
+      ) : (
+        <>
+          {item.query.length === 0 && item.headerPredicates.length === 0 && item.bodyMatchKind === "none" && (
+            <p className="help">Add a condition, or this case will match every request that reaches it.</p>
+          )}
+          {item.query.map((row, index) => (
+            <ConditionRow
+              key={`q-${index}`}
+              row={row}
+              onChange={(next) => onChange({ query: replaceAt(item.query, index, next) })}
+              onRemove={() => onChange({ query: item.query.filter((_, rowIndex) => rowIndex !== index) })}
+            />
+          ))}
+          {item.headerPredicates.map((row, index) => (
+            <ConditionRow
+              key={`h-${index}`}
+              row={row}
+              onChange={(next) => onChange({ headerPredicates: replaceAt(item.headerPredicates, index, next) })}
+              onRemove={() =>
+                onChange({
+                  headerPredicates: item.headerPredicates.filter((_, rowIndex) => rowIndex !== index),
+                })
+              }
+            />
+          ))}
+          {item.bodyMatchKind !== "none" && (
+            <div className="condition">
+              <select
+                aria-label="Body match"
+                value={item.bodyMatchKind}
+                onChange={(event) =>
+                  onChange({ bodyMatchKind: event.target.value === "raw" ? "raw" : "json" })
+                }
+              >
+                <option value="json">JSON object equals</option>
+                <option value="raw">raw body equals</option>
+              </select>
+              <textarea
+                aria-label="Body match value"
+                className="mono"
+                value={item.bodyMatchText}
+                onChange={(event) => onChange({ bodyMatchText: event.target.value })}
+              />
+              <button type="button" className="quiet" onClick={() => onChange({ bodyMatchKind: "none", bodyMatchText: "" })}>
+                Remove condition
+              </button>
+            </div>
+          )}
+          {!otherwise && item.name !== "Otherwise" && (
+            <label htmlFor="case-name">
+              Name
+              <input id="case-name" value={item.name} onChange={(event) => onChange({ name: event.target.value })} />
+            </label>
+          )}
+          <div className="actions">
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => onChange({ query: [...item.query, { name: "", op: "eq", value: "" }] })}
+            >
+              Query
+            </button>
+            <button
+              type="button"
+              className="quiet"
+              onClick={() =>
+                onChange({ headerPredicates: [...item.headerPredicates, { name: "", op: "eq", value: "" }] })
+              }
+            >
+              Header
+            </button>
+            {item.bodyMatchKind === "none" && (
+              <button type="button" className="quiet" onClick={() => onChange({ bodyMatchKind: "json", bodyMatchText: "{}" })}>
+                Body
+              </button>
+            )}
+          </div>
+          <p className="help">Add condition: query, header, or one JSON or raw body match.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ConditionRow({
+  row,
+  onChange,
+  onRemove,
+}: {
+  row: Predicate;
+  onChange: (row: Predicate) => void;
+  onRemove: () => void;
+}) {
+  const needsValue = row.op === "eq" || row.op === "contains";
+  return (
+    <div className="condition">
+      <input aria-label="Condition name" value={row.name} onChange={(event) => onChange({ ...row, name: event.target.value })} />
+      <select
+        aria-label="Operator"
+        value={row.op}
+        onChange={(event) => onChange({ ...row, op: event.target.value as Predicate["op"] })}
+      >
+        <option value="eq">equals</option>
+        <option value="contains">contains</option>
+        <option value="exists">is present</option>
+        <option value="absent">is absent</option>
+      </select>
+      {needsValue && (
+        <input
+          aria-label="Condition value"
+          value={row.value}
+          onChange={(event) => onChange({ ...row, value: event.target.value })}
+        />
+      )}
+      <button type="button" className="quiet" onClick={onRemove}>
+        Remove condition
+      </button>
+    </div>
+  );
+}
+
+function RespondPane({
+  projectId,
+  item,
+  otherwise,
+  onChange,
+  onFormat,
+  onUploaded,
+  onFocusScript,
+}: {
+  projectId: string;
+  item: CaseDraft;
+  otherwise: boolean;
+  onChange: (patch: Partial<CaseDraft>) => void;
+  onFormat: (format: Format) => void;
+  onUploaded: (asset: AssetRef) => void;
+  onFocusScript: () => void;
+}) {
+  const [uploadError, setUploadError] = useState("");
+  const [uploading, setUploading] = useState("");
+  const status =
+    item.format === "json"
+      ? (jsonIssue(item.bodyText) ?? "Valid JSON")
+      : item.format === "xml"
+        ? (xmlIssue(item.bodyText) ?? "Valid XML")
+        : "";
+  return (
+    <div className="stack">
+      <div className="split">
+        <label htmlFor="status-code">
+          Status
+          <input
+            id="status-code"
+            className="mono"
+            inputMode="numeric"
+            list="status-presets"
+            value={item.status}
+            onChange={(event) => onChange({ status: Number(event.target.value) })}
+          />
+          <datalist id="status-presets">
+            {[200, 201, 204, 400, 401, 403, 404, 409, 422, 429, 500, 502].map((code) => (
+              <option key={code} value={code} />
+            ))}
+          </datalist>
+        </label>
+        <label htmlFor="delay-ms">
+          Delay
+          <input
+            id="delay-ms"
+            inputMode="numeric"
+            value={item.delay}
+            onChange={(event) => onChange({ delay: Number(event.target.value) })}
+          />
+        </label>
+      </div>
+      <p className="help">Waits before sending. 0 is immediate.</p>
+      <fieldset className="headers">
+        <legend>Headers</legend>
+        {item.responseHeaders.map((header, index) => (
+          <div key={index} className="condition">
+            <input
+              aria-label="Header name"
+              value={header.name}
+              onChange={(event) =>
+                onChange({ responseHeaders: replaceAt(item.responseHeaders, index, { ...header, name: event.target.value }) })
+              }
+            />
+            <input
+              aria-label="Header value"
+              value={header.value}
+              onChange={(event) =>
+                onChange({
+                  responseHeaders: replaceAt(item.responseHeaders, index, { ...header, value: event.target.value }),
+                })
+              }
+            />
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => onChange({ responseHeaders: item.responseHeaders.filter((_, row) => row !== index) })}
+            >
+              Remove header
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="quiet"
+          onClick={() => onChange({ responseHeaders: [...item.responseHeaders, { name: "", value: "" }] })}
+        >
+          Add header
+        </button>
+      </fieldset>
+      <label htmlFor="body-format">
+        Body format
+        <select
+          id="body-format"
+          value={item.format}
+          onChange={(event) => {
+            const format = event.target.value as Format;
+            if (format === "script") {
+              onFocusScript();
+            }
+            onFormat(format);
+          }}
+        >
+          <option value="json">JSON</option>
+          <option value="xml">XML</option>
+          <option value="text">Text</option>
+          <option value="binary">Binary</option>
+          <option value="none">None</option>
+          <option value="script">Script</option>
+        </select>
+      </label>
+      {item.format === "script" && (
+        <p>This case returns whatever the script returns. Status, delay, and headers here are the defaults the script may override.</p>
+      )}
+      {item.format === "none" && <p>This case sends no body.</p>}
+      {item.format === "binary" && (
+        <BinaryBody
+          projectId={projectId}
+          item={item}
+          uploading={uploading}
+          uploadError={uploadError}
+          onError={setUploadError}
+          onUploading={setUploading}
+          onUploaded={onUploaded}
+          onRemove={() => onChange({ asset: null })}
+        />
+      )}
+      {(item.format === "json" || item.format === "xml" || item.format === "text") && (
+        <>
+          {item.format === "json" && (
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                const formatted = formatJson(item.bodyText);
+                if (formatted !== null) {
+                  onChange({ bodyText: formatted });
+                }
+              }}
+            >
+              Format
+            </button>
+          )}
+          <WellEditor
+            label={otherwise ? "Response body" : "Response body"}
+            language={item.format === "json" ? "json" : item.format === "xml" ? "xml" : "plaintext"}
+            value={item.bodyText}
+            status={status}
+            onChange={(bodyText) => onChange({ bodyText })}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function BinaryBody({
+  projectId,
+  item,
+  uploading,
+  uploadError,
+  onError,
+  onUploading,
+  onUploaded,
+  onRemove,
+}: {
+  projectId: string;
+  item: CaseDraft;
+  uploading: string;
+  uploadError: string;
+  onError: (message: string) => void;
+  onUploading: (name: string) => void;
+  onUploaded: (asset: AssetRef) => void;
+  onRemove: () => void;
+}) {
+  async function take(file: File | undefined): Promise<void> {
+    if (file === undefined) {
+      return;
+    }
+    if (file.size > DEFAULT_MAX_ASSET_BYTES) {
+      onError(`${file.name} is ${formatBytes(file.size)}. The limit is 25 MB.`);
+      return;
+    }
+    onError("");
+    onUploading(file.name);
+    try {
+      onUploaded(await api.uploadAsset(projectId, file));
+    } catch {
+      onError("Upload did not finish. Your previous file is unchanged.");
+    } finally {
+      onUploading("");
+    }
+  }
+  return (
+    <div
+      className="drop"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        void take(event.dataTransfer.files[0]);
+      }}
+    >
+      <p className="help">Up to 25 MB.</p>
+      {uploading !== "" && <p>Uploading {uploading}…</p>}
+      {uploadError !== "" && (
+        <p className="issue" role="alert">
+          {uploadError}{" "}
+          <button type="button" className="quiet" onClick={() => onError("")}>
+            Try again
+          </button>
+        </p>
+      )}
+      {item.asset && (
+        <div className="file-card">
+          <p>
+            {item.asset.filename} · {item.asset.content_type} · {formatBytes(item.asset.byte_size)}
+          </p>
+          {isPreviewable(item.asset.content_type) ? (
+            <img
+              alt={item.asset.filename}
+              src={`/api/projects/${projectId}/assets/${item.asset.id}?download=1`}
+            />
+          ) : (
+            <p className="striped">{item.asset.filename}. No inline preview.</p>
+          )}
+          <div className="actions">
+            <a className="quiet button" href={`/api/projects/${projectId}/assets/${item.asset.id}?download=1`}>
+              Download
+            </a>
+            <button type="button" className="quiet" onClick={onRemove}>
+              Remove
+            </button>
+          </div>
+        </div>
+      )}
+      <label className="quiet button">
+        {item.asset ? "Replace" : "Choose file"}
+        <input
+          className="sr"
+          type="file"
+          aria-label="Choose file"
+          disabled={uploading !== ""}
+          onChange={(event) => {
+            void take(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
+function ScriptPane({
+  draft,
+  item,
+  sample,
+  onScript,
+  onSample,
+  onRun,
+  running,
+  result,
+}: {
+  draft: Draft;
+  item: CaseDraft;
+  sample: Sample;
+  onScript: (script: string) => void;
+  onSample: (sample: Sample) => void;
+  onRun: () => void;
+  running: boolean;
+  result: TryResult | null;
+}) {
+  return (
+    <div className="stack">
+      <p className="script-strip mono">JavaScript · 250 ms limit · 16 MB · sample from the Test tab</p>
+      <div className="script-layout">
+        <WellEditor label="Script" language="javascript" value={item.script} status="" onChange={onScript} />
+        <SampleFields draft={draft} sample={sample} onSample={onSample} />
+      </div>
+      <button type="button" className="primary" disabled={running} onClick={onRun}>
+        Run with sample
+      </button>
+      <TryReadout result={result} />
+    </div>
+  );
+}
+
+function TestPane({
+  draft,
+  sample,
+  onSample,
+  onSend,
+  sending,
+  result,
+}: {
+  draft: Draft;
+  sample: Sample;
+  onSample: (sample: Sample) => void;
+  onSend: () => void;
+  sending: boolean;
+  result: TryResult | null;
+}) {
+  return (
+    <div className="stack">
+      <SampleFields draft={draft} sample={sample} onSample={onSample} />
+      <div className="actions">
+        <button type="button" className="primary" disabled={sending} onClick={onSend}>
+          Send
+        </button>
+        <span className="meta">Ctrl+Enter</span>
+      </div>
+      <TryReadout result={result} />
+    </div>
+  );
+}
+
+function SampleFields({
+  draft,
+  sample,
+  onSample,
+}: {
+  draft: Draft;
+  sample: Sample;
+  onSample: (sample: Sample) => void;
+}) {
+  const params = pathParams(draft.path);
+  return (
+    <div className="stack">
+      <p className="help">
+        {draft.method} {draft.path}
+      </p>
+      {params.map((name) => (
+        <label key={name} htmlFor={`param-${name}`}>
+          {name}
+          <input
+            id={`param-${name}`}
+            className="mono"
+            value={sample.params[name] ?? "1"}
+            onChange={(event) => onSample({ ...sample, params: { ...sample.params, [name]: event.target.value } })}
+          />
+        </label>
+      ))}
+      <label htmlFor="sample-query">
+        Query
+        <input
+          id="sample-query"
+          className="mono"
+          placeholder="status=paid"
+          value={sample.query}
+          onChange={(event) => onSample({ ...sample, query: event.target.value })}
+        />
+      </label>
+      <label htmlFor="sample-body">
+        Body
+        <textarea
+          id="sample-body"
+          className="mono"
+          value={sample.body}
+          onChange={(event) => onSample({ ...sample, body: event.target.value })}
+        />
+      </label>
+    </div>
+  );
+}
+
+function TryReadout({ result }: { result: TryResult | null }) {
+  if (result === null) {
+    return null;
+  }
+  if (!result.ok) {
+    return <p className="issue">{result.message}</p>;
+  }
+  return (
+    <div data-testid="try-result" className="try-result">
+      <p>
+        <span className="mono">{result.status}</span> · {result.ms} ms · {result.label}
+      </p>
+      <pre className="mono well-inline">{result.body}</pre>
+    </div>
+  );
+}
+
+function replaceAt<T>(items: T[], index: number, next: T): T[] {
+  return items.map((item, row) => (row === index ? next : item));
+}

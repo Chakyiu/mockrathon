@@ -1,5 +1,5 @@
 import { type Kysely } from "kysely";
-import type { AssetsTable, MocksTable, ProjectsTable, Schema } from "./schema.js";
+import type { AssetsTable, FoldersTable, MocksTable, ProjectsTable, Schema } from "./schema.js";
 
 export async function insertProject(
   db: Kysely<Schema>,
@@ -72,6 +72,44 @@ export async function insertAsset(
 ): Promise<AssetsTable> {
   await db.insertInto("assets").values(row).execute();
   return row;
+}
+
+export function listAssets(
+  db: Kysely<Schema>,
+  projectId: string,
+): Promise<AssetsTable[]> {
+  return db
+    .selectFrom("assets")
+    .selectAll()
+    .where("project_id", "=", projectId)
+    .orderBy("created_at", "desc")
+    .execute();
+}
+
+export function listAssetUsers(
+  db: Kysely<Schema>,
+  projectId: string,
+  assetId: string,
+): Promise<{ method: string; path_template: string }[]> {
+  return db
+    .selectFrom("mocks")
+    .select(["method", "path_template"])
+    .where("project_id", "=", projectId)
+    .where("asset_id", "=", assetId)
+    .execute();
+}
+
+export async function deleteAsset(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+): Promise<boolean> {
+  const result = await db
+    .deleteFrom("assets")
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return result.numDeletedRows > 0n;
 }
 
 export function getAsset(
@@ -184,4 +222,69 @@ export async function deleteMock(
       .executeTakeFirst();
     return result.numDeletedRows > 0n;
   });
+}
+
+export async function insertFolder(
+  db: Kysely<Schema>,
+  row: FoldersTable,
+): Promise<FoldersTable> {
+  await db.insertInto("folders").values(row).execute();
+  return row;
+}
+
+export function listFolders(
+  db: Kysely<Schema>,
+  projectId: string,
+): Promise<FoldersTable[]> {
+  return db
+    .selectFrom("folders")
+    .selectAll()
+    .where("project_id", "=", projectId)
+    .orderBy("position", "asc")
+    .orderBy("name", "asc")
+    .execute();
+}
+
+export function getFolder(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+): Promise<FoldersTable | undefined> {
+  return db
+    .selectFrom("folders")
+    .selectAll()
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
+}
+
+export async function updateFolder(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+  patch: Partial<Omit<FoldersTable, "id" | "project_id" | "created_at">>,
+): Promise<FoldersTable | undefined> {
+  const result = await db
+    .updateTable("folders")
+    .set(patch)
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (result.numUpdatedRows === 0n) {
+    return undefined;
+  }
+  return getFolder(db, projectId, id);
+}
+
+export async function deleteFolder(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+): Promise<boolean> {
+  const result = await db
+    .deleteFrom("folders")
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return result.numDeletedRows > 0n;
 }

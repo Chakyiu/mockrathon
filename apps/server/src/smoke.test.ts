@@ -17,10 +17,15 @@ test("control health returns 200", async () => {
     assert.match(String(health.headers["content-type"]), /^application\/json/);
     assert.deepEqual(health.json(), { status: "ok" });
 
-    const missing = await app.inject({ method: "GET", url: "/missing" });
+    const page = await app.inject({ method: "GET", url: "/missing" });
+    assert.equal(page.statusCode, 200);
+    assert.match(String(page.headers["content-type"]), /^text\/html/);
+    assert.match(page.body, /Mockrathon/);
+
+    const missing = await app.inject({ method: "GET", url: "/api/missing" });
     assert.equal(missing.statusCode, 404);
     assert.equal(missing.headers["x-mockrathon-matched"], undefined);
-    assert.notEqual(missing.json().error, "no_mock_matched");
+    assert.deepEqual(missing.json(), { error: "not_found" });
   } finally {
     await app.close();
     db.close();

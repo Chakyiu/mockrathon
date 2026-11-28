@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@fastify/multipart": "10.1.9",
+    "@fastify/static": "8.3.0",
     "@mockrathon/db": "workspace:*",
     "@mockrathon/shared": "workspace:*",
     "fastify": "5.12.8",
