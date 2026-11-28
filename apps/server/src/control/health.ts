@@ -1,14 +1,13 @@
+import type { AppDatabase } from "@mockrathon/db";
 import Fastify from "fastify";
+import { registerProjectRoutes } from "./resources.js";
 
-type Pingable = {
-  exec(sql: string): unknown;
-};
-
-export function createControl(db: Pingable, logger = false) {
+export function createControl(db: AppDatabase, logger = false) {
   const app = Fastify({ logger });
   app.get("/health", async () => {
-    db.exec("SELECT 1");
+    await db.ping();
     return { status: "ok" };
   });
+  registerProjectRoutes(app, db);
   return app;
 }

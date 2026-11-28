@@ -1,11 +1,11 @@
 import path from "node:path";
 import { openDatabase } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
-import { createIngress } from "./ingress/unmatched.js";
+import { createIngress } from "./ingress/app.js";
 
 // Sandbox worker is not started. isolated-vm is not a dependency of this process.
 const db = openDatabase(databaseUrlFromEnv());
-const ingress = createIngress(true);
+const ingress = createIngress(db, true);
 const control = createControl(db, true);
 
 try {

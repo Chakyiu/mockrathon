@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { openDatabase } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
-import { createIngress } from "./ingress/unmatched.js";
+import { createIngress } from "./ingress/app.js";
 
 test("control health returns 200", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "mockrathon-"));
@@ -29,7 +29,9 @@ test("control health returns 200", async () => {
 });
 
 test("ingress returns the unmatched-mock 404", async () => {
-  const app = createIngress();
+  const dir = mkdtempSync(path.join(tmpdir(), "mockrathon-"));
+  const db = openDatabase(`sqlite://${path.join(dir, "mockrathon.db")}`);
+  const app = createIngress(db);
   try {
     for (const url of ["/", "/health", "/p/demo/orders/42"]) {
       const response = await app.inject({ method: "GET", url });
@@ -48,5 +50,7 @@ test("ingress returns the unmatched-mock 404", async () => {
     assert.deepEqual(posted.json(), { error: "no_mock_matched" });
   } finally {
     await app.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
