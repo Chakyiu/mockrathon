@@ -4,9 +4,11 @@ import { ApiError, api, type Project } from "../api";
 export function SettingsPage({
   project,
   onUpdated,
+  readOnly = false,
 }: {
   project: Project;
   onUpdated: (project: Project) => void;
+  readOnly?: boolean;
 }) {
   const [name, setName] = useState(project.name);
   const [slug, setSlug] = useState(project.slug);
@@ -55,6 +57,7 @@ export function SettingsPage({
           Name
           <input
             id="settings-name"
+            disabled={readOnly}
             value={name}
             onChange={(event) => {
               setName(event.target.value);
@@ -67,6 +70,7 @@ export function SettingsPage({
           <input
             id="settings-slug"
             className="mono"
+            disabled={readOnly}
             value={slug}
             onChange={(event) => {
               setSlug(event.target.value);
@@ -78,6 +82,7 @@ export function SettingsPage({
           Description
           <textarea
             id="settings-description"
+            disabled={readOnly}
             value={description}
             onChange={(event) => {
               setDescription(event.target.value);
@@ -90,9 +95,11 @@ export function SettingsPage({
             {issue}
           </p>
         )}
+        {!readOnly && (
         <button type="submit" className={saved ? "quiet" : "primary"} disabled={busy || saved}>
           {busy ? "Saving…" : saved ? "Saved" : "Save"}
         </button>
+        )}
       </form>
     </section>
   );

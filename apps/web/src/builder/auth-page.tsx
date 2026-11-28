@@ -3,7 +3,7 @@ import { ApiError, api, type Project } from "../api";
 import { authConfig, authFromProfile, emptyAuth, type AuthState, type Profile } from "../model";
 import { AuthFields } from "./auth-fields";
 
-export function AuthPage({ project }: { project: Project }) {
+export function AuthPage({ project, readOnly = false }: { project: Project; readOnly?: boolean }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [name, setName] = useState("Default");
   const [auth, setAuth] = useState<AuthState>(() => ({ ...emptyAuth(), mode: "none" }));
@@ -88,12 +88,14 @@ export function AuthPage({ project }: { project: Project }) {
     <section className="page narrow">
       <header className="page-head">
         <h1>Auth profiles</h1>
+        {!readOnly && (
         <button type="button" className={dirty ? "primary" : "quiet"} disabled={!dirty || busy} onClick={() => void save()}>
           {busy ? "Saving…" : dirty ? "Save" : "Saved"}
         </button>
+        )}
       </header>
       <p className="help">
-        One workspace default. Endpoints inherit it unless a case sets its own auth. Sign-in for this app comes later.
+        One workspace default. Endpoints inherit it unless a case sets its own auth.
       </p>
       {issue !== "" && (
         <p className="issue" role="alert">
@@ -106,7 +108,7 @@ export function AuthPage({ project }: { project: Project }) {
         <div className="stack">
           <label htmlFor="profile-name">
             Name
-            <input id="profile-name" value={name} onChange={(event) => setName(event.target.value)} />
+            <input id="profile-name" disabled={readOnly} value={name} onChange={(event) => setName(event.target.value)} />
           </label>
           <AuthFields auth={auth} allowInherit={false} idPrefix="workspace-auth" onChange={setAuth} />
         </div>

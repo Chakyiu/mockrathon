@@ -7,6 +7,7 @@ import test from "node:test";
 import { openDatabase } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
 import { createIngress } from "./ingress/app.js";
+import { runSignedIn } from "./test-auth.js";
 
 test("folders group a mock and deletion clears folder_id", async () => {
   await withServers(async ({ control }) => {
@@ -101,10 +102,11 @@ async function withServers(
   try {
     await control.listen({ host: "127.0.0.1", port: 0 });
     await ingress.listen({ host: "127.0.0.1", port: 0 });
-    await fn({
+    const urls = {
       control: `http://127.0.0.1:${portOf(control.server)}`,
       ingress: `http://127.0.0.1:${portOf(ingress.server)}`,
-    });
+    };
+    await runSignedIn(urls.control, () => fn(urls));
   } finally {
     await ingress.close();
     await control.close();

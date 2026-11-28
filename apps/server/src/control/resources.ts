@@ -9,6 +9,7 @@ import {
   getMock,
   getProject,
   getProjectBySlug,
+  insertMember,
   insertMock,
   insertProject,
   listMocks,
@@ -35,19 +36,29 @@ import {
 } from "@mockrathon/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { projectAssetDir } from "../runtime.js";
+import { actorOf, visibleProjectIds } from "./access.js";
 
-// shortcut: no platform auth until M7.
 export function registerProjectRoutes(
   app: FastifyInstance,
   db: AppDatabase,
   dataDir: string,
 ): void {
-  app.get("/api/projects", async () => {
+  app.get("/api/projects", async (request, reply) => {
+    const actor = actorOf(request);
+    if (actor === undefined) {
+      return reply.code(401).send({ error: "unauthorized" });
+    }
     const rows = await listProjects(db.orm);
-    return rows.map(toProject);
+    const visible = visibleProjectIds(actor);
+    const allowed = visible === "all" ? rows : rows.filter((row) => visible.has(row.id));
+    return allowed.map(toProject);
   });
 
   app.post("/api/projects", async (request, reply) => {
+    const actor = actorOf(request);
+    if (actor === undefined) {
+      return reply.code(401).send({ error: "unauthorized" });
+    }
     const input = readJson(projectCreateSchema, request.body);
     if (!input.ok) {
       return invalid(reply, input.message);
@@ -56,15 +67,28 @@ export function registerProjectRoutes(
       return reply.code(409).send({ error: "slug_taken" });
     }
     const now = Date.now();
-    const row = await insertProject(db.orm, {
-      id: randomUUID(),
-      name: input.data.name,
-      slug: input.data.slug,
-      description: input.data.description ?? null,
-      settings_json: JSON.stringify(input.data.settings ?? {}),
-      created_at: now,
-      updated_at: now,
+    const id = randomUUID();
+    await db.orm.transaction().execute(async (trx) => {
+      await insertProject(trx, {
+        id,
+        name: input.data.name,
+        slug: input.data.slug,
+        description: input.data.description ?? null,
+        settings_json: JSON.stringify(input.data.settings ?? {}),
+        created_at: now,
+        updated_at: now,
+      });
+      await insertMember(trx, {
+        project_id: id,
+        user_id: actor.user.id,
+        role: "owner",
+        created_at: now,
+      });
     });
+    const row = await getProject(db.orm, id);
+    if (row === undefined) {
+      return missing(reply);
+    }
     return reply.code(201).send(toProject(row));
   });
 

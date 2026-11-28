@@ -11,6 +11,7 @@ import { openDatabase } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
 import { digestResponse, parseAuthParams } from "./ingress/digest.js";
 import { createIngress } from "./ingress/app.js";
+import { runSignedIn } from "./test-auth.js";
 import { signJwt } from "./ingress/jwt.js";
 import { pkceS256 } from "./ingress/oauth.js";
 import { signatureHex } from "./ingress/signature.js";
@@ -621,10 +622,11 @@ async function withServers(
   try {
     await control.listen({ host: "127.0.0.1", port: 0 });
     await ingress.listen({ host: "127.0.0.1", port: 0 });
-    await fn({
+    const urls = {
       control: `http://127.0.0.1:${portOf(control.server)}`,
       ingress: `http://127.0.0.1:${portOf(ingress.server)}`,
-    });
+    };
+    await runSignedIn(urls.control, () => fn(urls));
   } finally {
     await ingress.close();
     await control.close();

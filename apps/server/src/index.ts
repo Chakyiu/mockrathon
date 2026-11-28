@@ -1,10 +1,12 @@
 import path from "node:path";
 import { openDatabase, pruneRequestLogs } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
+import { bootstrapAdmin } from "./control/platform.js";
 import { createIngress } from "./ingress/app.js";
 
 // Ingress supervises the sandbox worker. isolated-vm loads only in that child.
 const db = openDatabase(databaseUrlFromEnv());
+await bootstrapAdmin(db);
 const ingress = createIngress(db, true);
 const control = createControl(db, true);
 

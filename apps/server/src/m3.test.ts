@@ -8,6 +8,7 @@ import { openDatabase } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
 import { pathParams, pickMock, type Matchable } from "./ingress/match.js";
 import { createIngress } from "./ingress/app.js";
+import { runSignedIn } from "./test-auth.js";
 import { SCRIPT_TIMEOUT_MS_MAX } from "./sandbox/limits.js";
 
 const LOOP = `function handle() {
@@ -208,10 +209,11 @@ async function withServers(
   try {
     await control.listen({ host: "127.0.0.1", port: 0 });
     await ingress.listen({ host: "127.0.0.1", port: 0 });
-    await fn({
+    const urls = {
       control: `http://127.0.0.1:${portOf(control.server)}`,
       ingress: `http://127.0.0.1:${portOf(ingress.server)}`,
-    });
+    };
+    await runSignedIn(urls.control, () => fn(urls));
   } finally {
     await ingress.close();
     await control.close();

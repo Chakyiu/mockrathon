@@ -28,6 +28,8 @@ export default defineConfig({
       MOCKRATHON_INGRESS_PORT: "18080",
       MOCKRATHON_CONTROL_PORT: "18088",
       MOCKRATHON_DATA_DIR: dataDir,
+      MOCKRATHON_BOOTSTRAP_EMAIL: "",
+      MOCKRATHON_BOOTSTRAP_PASSWORD: "",
       NODE_OPTIONS: "--no-node-snapshot",
     },
   },

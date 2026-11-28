@@ -11,7 +11,8 @@ import {
   listAssetUsers,
   type AppDatabase,
 } from "@mockrathon/db";
-import { DEFAULT_MAX_ASSET_BYTES, parseUuid } from "@mockrathon/shared";
+import { loadInstallSettings } from "./install-settings.js";
+import { parseUuid } from "@mockrathon/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { assetFile } from "../runtime.js";
 
@@ -56,7 +57,8 @@ export function registerAssetRoutes(
         return invalid(reply, "file is required");
       }
       const bytes = await file.toBuffer();
-      if (file.file.truncated || bytes.length > DEFAULT_MAX_ASSET_BYTES) {
+      const cap = (await loadInstallSettings(db)).max_asset_bytes;
+      if (file.file.truncated || bytes.length > cap) {
         return reply.code(413).send({ error: "asset_too_large" });
       }
       const assetId = randomUUID();
