@@ -19,6 +19,7 @@ COPY packages/shared/package.json packages/shared/package.json
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 RUN pnpm install --frozen-lockfile
 
+COPY apps/mcp apps/mcp
 COPY apps/server apps/server
 COPY apps/web apps/web
 COPY packages/db packages/db
