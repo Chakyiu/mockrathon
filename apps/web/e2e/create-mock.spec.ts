@@ -49,6 +49,59 @@ test.describe.serial("builder", () => {
     await expect(result).toContainText('"ok": true');
   });
 
+  test("edits overview details and controls cases", async ({ page }) => {
+    await openBuilder(page);
+    await page.getByRole("button", { name: "New endpoint" }).click();
+    await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/overview-case");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+
+    await expect(page.getByRole("tab", { name: "Respond", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Overview", exact: true }).click();
+    const innerTabs = page.getByRole("tablist", { name: "Endpoint" });
+    await expect(innerTabs.getByRole("tab").first()).toHaveText("Overview");
+    const caseStrip = page.getByRole("tablist", { name: "Cases" });
+
+    await expect(page.getByLabel("Name")).toBeDisabled();
+    await page.getByLabel("Description").fill("Fallback first line\n\nFallback second line");
+    await page.getByRole("switch", { name: "Case enabled" }).click();
+    await expect(caseStrip.getByRole("tab", { name: /Otherwise/ })).toContainText("Off");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Add case" }).click();
+    await page.getByLabel("Name").fill("First overview case");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Add case" }).click();
+    await page.getByLabel("Name").fill("Second overview case");
+    await page.getByLabel("Description").fill("Second first line\n\nSecond second line");
+    await page.getByRole("button", { name: "Move case up" }).click();
+    await expect(caseStrip.locator("button[role=tab]").nth(0)).toContainText("Second overview case");
+    await page.getByRole("switch", { name: "Case enabled" }).click();
+    await expect(caseStrip.locator("button[role=tab]").nth(0)).toContainText("Off");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("tab", { name: "Overview", exact: true }).click();
+    await page.getByRole("tab", { name: /Second overview case/ }).click();
+    await expect(page.getByLabel("Description")).toHaveValue("Second first line\n\nSecond second line");
+    await expect(page.getByRole("switch", { name: "Case enabled" })).toHaveAttribute("aria-checked", "false");
+
+    await page.locator(".overview-danger").getByRole("button", { name: "Delete case" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete case" }).click();
+    await expect(caseStrip).not.toContainText("Second overview case");
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    await page.getByRole("tab", { name: /Otherwise/ }).click();
+    await expect(page.getByLabel("Name")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Move case up" })).toHaveCount(0);
+    await expect(page.locator(".overview-danger")).toContainText("has no delete action");
+  });
+
   test("uploads a png and shows a preview", async ({ page }) => {
     await openBuilder(page);
     await page.getByRole("link", { name: "Files", exact: true }).click();
@@ -77,6 +130,8 @@ test.describe.serial("builder", () => {
     await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
 
     await page.getByRole("button", { name: "Add case" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
     await page.getByRole("tab", { name: "Otherwise" }).click();
     await page.getByRole("tab", { name: "Script" }).click();
 
@@ -84,8 +139,10 @@ test.describe.serial("builder", () => {
     expect(wellBox).not.toBeNull();
     expect(wellBox!.width).toBeGreaterThan(300);
 
+    await page.getByRole("tab", { name: "Case 1" }).click();
     await page.getByText("More", { exact: true }).click();
     await page.getByRole("button", { name: "Delete case" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete case" }).click();
     await expect(page.getByRole("tablist", { name: "Cases" }).getByRole("tab")).toHaveCount(1);
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();

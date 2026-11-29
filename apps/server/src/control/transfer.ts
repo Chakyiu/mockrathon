@@ -512,7 +512,9 @@ function rowFromPlan(projectId: string, folderId: string | null, plan: PlannedMo
     project_id: projectId,
     folder_id: folderId,
     name: plan.name,
+    description: null,
     enabled: 1,
+    case_enabled: 1,
     method: plan.method,
     path_template: plan.path_template,
     priority: 0,
@@ -540,7 +542,9 @@ function exportMock(row: MocksTable) {
     id: mock.id,
     folder_id: mock.folder_id,
     name: mock.name,
+    description: mock.description,
     enabled: mock.enabled,
+    case_enabled: mock.case_enabled,
     method: mock.method,
     path_template: mock.path_template,
     priority: mock.priority,
@@ -735,6 +739,7 @@ function buildMock(
   }
   const input: Record<string, unknown> = {
     name: record.name,
+    description: record.description ?? null,
     method: record.method,
     path_template: record.path_template,
     priority: record.priority ?? 0,
@@ -742,6 +747,7 @@ function buildMock(
     response_status: record.response_status ?? 200,
     response_headers: record.response_headers ?? [],
     enabled: record.enabled ?? true,
+    case_enabled: record.case_enabled ?? true,
     response_mode: record.response_mode === "script" ? "script" : "static",
   };
   if (typeof record.folder_id === "string") {
@@ -804,7 +810,9 @@ function buildMock(
       project_id: projectId,
       folder_id: parsed.data.folder_id ?? null,
       name: parsed.data.name,
+      description: parsed.data.description ?? null,
       enabled: parsed.data.enabled ? 1 : 0,
+      case_enabled: parsed.data.case_enabled ? 1 : 0,
       method: parsed.data.method,
       path_template: parsed.data.path_template,
       priority: parsed.data.priority,

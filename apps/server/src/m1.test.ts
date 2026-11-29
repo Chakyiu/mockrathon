@@ -123,21 +123,26 @@ test(`control crud updates and deletes projects and mocks (${backend.name})`, as
 
     const mock = await api(`${control}/api/projects/${projectId}/mocks`, "POST", {
       name: "Item",
+      description: "First line\n\nSecond line",
       method: "get",
       path_template: "/items/:id",
+      case_enabled: false,
       body: { sku: "old" },
     });
     assert.equal(mock.status, 201);
     assert.equal(mock.json.method, "GET");
+    assert.equal(mock.json.description, "First line\n\nSecond line");
+    assert.equal(mock.json.case_enabled, false);
     const mockId = mock.json.id as string;
 
     const patched = await api(
       `${control}/api/projects/${projectId}/mocks/${mockId}`,
       "PATCH",
-      { body: { sku: "new" }, response_status: 202 },
+      { body: { sku: "new" }, response_status: 202, case_enabled: true },
     );
     assert.equal(patched.status, 200);
     assert.equal(patched.json.response_status, 202);
+    assert.equal(patched.json.case_enabled, true);
 
     const listed = await api(`${control}/api/projects/${projectId}/mocks`, "GET");
     assert.equal(listed.status, 200);
@@ -146,6 +151,24 @@ test(`control crud updates and deletes projects and mocks (${backend.name})`, as
     const served = await fetch(`${ingress}/p/shop/items/7`);
     assert.equal(served.status, 202);
     assert.deepEqual(await served.json(), { sku: "new" });
+
+    const caseDisabled = await api(
+      `${control}/api/projects/${projectId}/mocks/${mockId}`,
+      "PATCH",
+      { case_enabled: false },
+    );
+    assert.equal(caseDisabled.status, 200);
+    assert.equal(caseDisabled.json.enabled, true);
+    assert.equal(caseDisabled.json.case_enabled, false);
+    const caseHidden = await fetch(`${ingress}/p/shop/items/7`);
+    assert.equal(caseHidden.status, 404);
+
+    const caseEnabled = await api(
+      `${control}/api/projects/${projectId}/mocks/${mockId}`,
+      "PATCH",
+      { case_enabled: true },
+    );
+    assert.equal(caseEnabled.status, 200);
 
     const disabled = await api(
       `${control}/api/projects/${projectId}/mocks/${mockId}`,

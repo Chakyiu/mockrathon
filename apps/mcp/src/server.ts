@@ -103,6 +103,7 @@ export function createMockrathonMcpServer(client: MockrathonClient): McpServer {
       inputSchema: {
         project_id: z.string().uuid().describe("Project UUID"),
         name: z.string().min(1).describe("Mock endpoint name"),
+        description: z.string().max(4000).nullable().optional().describe("Builder-only case description"),
         method: z
           .enum(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "*"])
           .describe("HTTP method"),
@@ -114,7 +115,8 @@ export function createMockrathonMcpServer(client: MockrathonClient): McpServer {
         delay_ms: z.number().int().min(0).max(60000).optional().describe("Artificial delay in ms"),
         response_status: z.number().int().min(100).max(599).optional().describe("HTTP status code"),
         response_headers: z.array(headerItemSchema).optional().describe("Response headers"),
-        enabled: z.boolean().optional().describe("Whether the mock is active"),
+        enabled: z.boolean().optional().describe("Whether the endpoint is active"),
+        case_enabled: z.boolean().optional().describe("Whether this case can match"),
         response_mode: z
           .enum(["static", "script"])
           .optional()
@@ -148,6 +150,7 @@ export function createMockrathonMcpServer(client: MockrathonClient): McpServer {
         project_id: z.string().uuid().describe("Project UUID"),
         mock_id: z.string().uuid().describe("Mock UUID"),
         name: z.string().min(1).optional(),
+        description: z.string().max(4000).nullable().optional(),
         method: z
           .enum(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "*"])
           .optional(),
@@ -157,6 +160,7 @@ export function createMockrathonMcpServer(client: MockrathonClient): McpServer {
         response_status: z.number().int().min(100).max(599).optional(),
         response_headers: z.array(headerItemSchema).optional(),
         enabled: z.boolean().optional(),
+        case_enabled: z.boolean().optional(),
         response_mode: z.enum(["static", "script"]).optional(),
         script_source: z.string().nullable().optional(),
         body_kind: z.enum(["empty", "json", "xml", "text"]).optional(),

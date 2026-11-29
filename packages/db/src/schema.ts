@@ -139,7 +139,9 @@ export interface MocksTable {
   project_id: string;
   folder_id: string | null;
   name: string;
+  description: string | null;
   enabled: number;
+  case_enabled: number;
   method: string;
   path_template: string;
   priority: number;
