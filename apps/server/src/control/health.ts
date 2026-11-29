@@ -10,11 +10,14 @@ import { registerAssetRoutes } from "./assets.js";
 import { registerFolderRoutes } from "./folders.js";
 import { registerLogRoutes } from "./logs.js";
 import { registerProjectRoutes } from "./resources.js";
+import { registerTestRequestRoutes } from "./test-request.js";
 import { registerTransferRoutes } from "./transfer.js";
 import { registerWeb } from "./web.js";
 
 export function createControl(db: AppDatabase, loggerOrOptions: boolean | RuntimeOptions = false) {
   const { logger, dataDir } = resolveRuntime(loggerOrOptions);
+  const ingressUrl =
+    typeof loggerOrOptions === "boolean" ? ingressOrigin() : (loggerOrOptions.ingressUrl ?? ingressOrigin());
   const app = Fastify({
     logger,
     bodyLimit: DEFAULT_MAX_ASSET_BYTES + 1024 * 1024,
@@ -33,6 +36,7 @@ export function createControl(db: AppDatabase, loggerOrOptions: boolean | Runtim
   registerGuard(app, db);
   registerPlatformRoutes(app, db);
   registerProjectRoutes(app, db, dataDir);
+  registerTestRequestRoutes(app, db, ingressUrl);
   registerLogRoutes(app, db);
   registerAuthRoutes(app, db);
   registerAssetRoutes(app, db, dataDir);

@@ -19,13 +19,17 @@ const databaseUrl = selectDatabaseUrl({
 console.log(`database ${isPostgresUrl(databaseUrl) ? "postgres" : "sqlite"}`);
 const db = await openReady(databaseUrl);
 await bootstrapAdmin(db);
+const ingressPort = listenPort("MOCKRATHON_INGRESS_PORT", 8080);
 const ingress = createIngress(db, true);
-const control = createControl(db, true);
+const control = createControl(db, {
+  logger: true,
+  ingressUrl: `http://127.0.0.1:${ingressPort}`,
+});
 
 try {
   await ingress.listen({
     host: "0.0.0.0",
-    port: listenPort("MOCKRATHON_INGRESS_PORT", 8080),
+    port: ingressPort,
   });
   await control.listen({
     host: "0.0.0.0",

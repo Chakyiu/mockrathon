@@ -270,14 +270,8 @@ export function pathParams(template: string): string[] {
   return names;
 }
 
-export function tryUrl(
-  origin: string,
-  slug: string,
-  template: string,
-  params: Record<string, string>,
-  query: string,
-): string {
-  const path = template
+export function fillPath(template: string, params: Record<string, string>): string {
+  return template
     .split("/")
     .map((part) => {
       if (part.startsWith(":")) {
@@ -289,6 +283,16 @@ export function tryUrl(
       return part;
     })
     .join("/");
+}
+
+export function tryUrl(
+  origin: string,
+  slug: string,
+  template: string,
+  params: Record<string, string>,
+  query: string,
+): string {
+  const path = fillPath(template, params);
   const suffix = query === "" ? "" : query.startsWith("?") ? query : `?${query}`;
   return `${origin}/p/${encodeURIComponent(slug)}${path}${suffix}`;
 }

@@ -92,19 +92,52 @@ test("ingress allows the builder origin to read a response", async () => {
   });
 });
 
+test("sample run uses the control server to reach a script mock", async () => {
+  await withServers(async ({ control }) => {
+    const project = await api(`${control}/api/projects`, "POST", {
+      name: "Local",
+      slug: "local",
+    });
+    assert.equal(project.status, 201);
+    const projectId = project.json.id as string;
+    const created = await api(`${control}/api/projects/${projectId}/mocks`, "POST", {
+      name: "Otherwise",
+      method: "GET",
+      path_template: "/health",
+      response_mode: "script",
+      script_source: "function handle(request) { return { status: 200, body: { ok: true } }; }",
+    });
+    assert.equal(created.status, 201);
+
+    const sample = await api(`${control}/api/projects/${projectId}/test-request`, "POST", {
+      method: "GET",
+      path: "/health",
+      query: "status=paid",
+      headers: [],
+      body: "",
+    });
+    assert.equal(sample.status, 200);
+    assert.equal(sample.json.status, 200);
+    assert.equal(sample.json.matched, true);
+    assert.equal(sample.json.mock_id, created.json.id);
+    assert.deepEqual(JSON.parse(String(sample.json.body_text)), { ok: true });
+  });
+});
+
 async function withServers(
   fn: (urls: { control: string; ingress: string }) => Promise<void>,
 ): Promise<void> {
   const dir = mkdtempSync(path.join(tmpdir(), "mockrathon-"));
   const db = openDatabase(`sqlite://${path.join(dir, "mockrathon.db")}`);
-  const control = createControl(db);
   const ingress = createIngress(db);
+  await ingress.listen({ host: "127.0.0.1", port: 0 });
+  const ingressUrl = `http://127.0.0.1:${portOf(ingress.server)}`;
+  const control = createControl(db, { ingressUrl });
   try {
     await control.listen({ host: "127.0.0.1", port: 0 });
-    await ingress.listen({ host: "127.0.0.1", port: 0 });
     const urls = {
       control: `http://127.0.0.1:${portOf(control.server)}`,
-      ingress: `http://127.0.0.1:${portOf(ingress.server)}`,
+      ingress: ingressUrl,
     };
     await runSignedIn(urls.control, () => fn(urls));
   } finally {
