@@ -3,6 +3,7 @@ import path from "node:path";
 export type RuntimeOptions = {
   logger?: boolean;
   dataDir?: string;
+  ingressUrl?: string;
 };
 
 export function resolveRuntime(input: boolean | RuntimeOptions = false): {

@@ -182,6 +182,9 @@ function can(actor: Actor, projectId: string, action: Action): boolean {
 }
 
 function actionFor(method: string, rest: string): Action {
+  if (rest === "test-request") {
+    return "read";
+  }
   if (rest === "members" || rest.startsWith("members/")) {
     return "members";
   }

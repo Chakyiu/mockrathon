@@ -72,6 +72,23 @@ export type InstallSettings = {
 
 export type Runtime = { ingress_origin: string };
 
+export type TestRequestInput = {
+  method: string;
+  path: string;
+  query: string;
+  headers: { name: string; value: string }[];
+  body: string;
+};
+
+export type TestRequestResult = {
+  status: number;
+  ms: number;
+  matched: boolean;
+  mock_id: string | null;
+  content_type: string | null;
+  body_text: string;
+};
+
 export type OpenApiImport = {
   created: { id: string; method: string; path_template: string; name: string; folder: string | null }[];
   skipped: { method: string; path: string; reason: string }[];
@@ -171,6 +188,11 @@ export const api = {
   updateProject: (id: string, body: { name?: string; slug?: string; description?: string | null }) =>
     send<Project>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   mocks: (projectId: string) => send<ServerMock[]>(`/api/projects/${projectId}/mocks`),
+  testRequest: (projectId: string, body: TestRequestInput) =>
+    send<TestRequestResult>(`/api/projects/${projectId}/test-request`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   createMock: (projectId: string, body: Record<string, unknown>) =>
     send<ServerMock>(`/api/projects/${projectId}/mocks`, {
       method: "POST",

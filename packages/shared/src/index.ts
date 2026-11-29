@@ -135,6 +135,26 @@ export const matchBodySchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+export const sampleRequestSchema = z.strictObject({
+  method: methodSchema.refine((value) => value !== "*", "unsupported method"),
+  path: z
+    .string()
+    .min(1)
+    .max(2048)
+    .refine(
+      (value) =>
+        value.startsWith("/") &&
+        !value.startsWith("//") &&
+        !value.includes("?") &&
+        !value.includes("#") &&
+        !/[\r\n\0]/.test(value),
+      "invalid path",
+    ),
+  query: z.string().max(8192).refine((value) => !/[\r\n\0]/.test(value), "invalid query").default(""),
+  headers: z.array(headerSchema).max(40).default([]),
+  body: z.string().max(HARD_MAX_MATCH_BODY_BYTES).default(""),
+});
+
 const jsonBodySchema = z
   .json()
   .refine((value) => JSON.stringify(value).length <= DEFAULT_MAX_MATCH_BODY_BYTES, "body too large");
@@ -254,6 +274,7 @@ export {
 
 export type MockCreate = z.infer<typeof mockCreateSchema>;
 export type MockPatch = z.infer<typeof mockPatchSchema>;
+export type SampleRequest = z.infer<typeof sampleRequestSchema>;
 export type ResponseHeader = z.infer<typeof headerSchema>;
 export type FieldPredicate = z.infer<typeof fieldPredicateSchema>;
 export type MatchBody = z.infer<typeof matchBodySchema>;

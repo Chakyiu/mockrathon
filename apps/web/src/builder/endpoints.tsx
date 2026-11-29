@@ -14,6 +14,7 @@ import {
   contentTypeFor,
   draftIssue,
   duplicatePath,
+  fillPath,
   formatBytes,
   formatJson,
   groupDrafts,
@@ -48,6 +49,17 @@ type Sample = {
 type TryResult =
   | { ok: true; status: number; ms: number; label: string; body: string }
   | { ok: false; message: string };
+
+function prettyBody(text: string, contentType: string | null): string {
+  if (!(contentType ?? "").includes("json") || text === "") {
+    return text;
+  }
+  try {
+    return JSON.stringify(JSON.parse(text) as unknown, null, 2);
+  } catch {
+    return text;
+  }
+}
 
 export function EndpointsPage({
   project,
@@ -399,20 +411,12 @@ export function EndpointsPage({
       const text = await response.text();
       const matched = response.headers.get("x-mockrathon-mock-id");
       const matchedCase = draft.cases.find((item) => item.id === matched);
-      let body = text;
-      if ((response.headers.get("content-type") ?? "").includes("json") && text !== "") {
-        try {
-          body = JSON.stringify(JSON.parse(text) as unknown, null, 2);
-        } catch {
-          body = text;
-        }
-      }
       setTryResult({
         ok: true,
         status: response.status,
         ms: Math.round(performance.now() - started),
         label: matchedCase ? caseLabel(draft, matchedCase) : "Unmatched",
-        body,
+        body: prettyBody(text, response.headers.get("content-type")),
       });
     } catch {
       setTryResult({
@@ -425,7 +429,39 @@ export function EndpointsPage({
       setSending(false);
     }
   }
-  sendRef.current = send;
+
+  async function runSample(): Promise<void> {
+    if (draft === null) {
+      return;
+    }
+    if (JSON.stringify(draft) !== savedRef.current) {
+      setTryResult({ ok: false, message: "Save before sending. Callers do not see this draft yet." });
+      return;
+    }
+    setSending(true);
+    try {
+      const result = await api.testRequest(project.id, {
+        method: draft.method,
+        path: fillPath(draft.path, sample.params),
+        query: sample.query,
+        headers: sample.headerRows.filter((row) => row.name.trim() !== ""),
+        body: draft.method === "GET" || draft.method === "HEAD" ? "" : sample.body,
+      });
+      const matchedCase = draft.cases.find((item) => item.id === result.mock_id);
+      setTryResult({
+        ok: true,
+        status: result.status,
+        ms: result.ms,
+        label: matchedCase ? caseLabel(draft, matchedCase) : "Unmatched",
+        body: prettyBody(result.body_text, result.content_type),
+      });
+    } catch {
+      setTryResult({ ok: false, message: "The mock server did not answer." });
+    } finally {
+      setSending(false);
+    }
+  }
+  sendRef.current = tab === "script" ? runSample : send;
 
   function update(patch: Partial<Draft>): void {
     setDraft((current) => (current ? { ...current, ...patch } : current));
@@ -797,7 +833,7 @@ export function EndpointsPage({
                   dirty={dirty}
                   onScript={(script) => updateCase(selected.key, { script })}
                   onSample={setSample}
-                  onRun={() => void send()}
+                  onRun={() => void runSample()}
                   running={sending}
                   result={tryResult}
                 />
