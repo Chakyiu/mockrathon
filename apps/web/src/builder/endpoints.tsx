@@ -680,8 +680,8 @@ export function EndpointsPage({
                     <button
                       type="button"
                       className="text danger"
-                      onClick={(event) => { shutDetails(event); removeCase(selected.key); }}
-                      disabled={draft.cases.length <= 1}
+                      onClick={(event) => { shutDetails(event); askRemoveCase(selected); }}
+                      disabled={draft.cases.length <= 1 || draft.cases.at(-1)?.key === selected.key}
                     >
                       Delete case
                     </button>
@@ -720,6 +720,7 @@ export function EndpointsPage({
                   onClick={() => go(href(routeId, tab, item.key), true)}
                 >
                   {caseLabel(draft, item)}
+                  {!item.enabled && <span className="off">Off</span>}
                 </button>
               ))}
               {!readOnly && (
@@ -755,6 +756,16 @@ export function EndpointsPage({
               ))}
             </div>
             <div className="pane" role="tabpanel">
+              {tab === "overview" && (
+                <OverviewPane
+                  draft={draft}
+                  item={selected}
+                  readOnly={readOnly}
+                  onChange={(patch) => updateCase(selected.key, patch)}
+                  onMove={moveCase}
+                  onAskDelete={askRemoveCase}
+                />
+              )}
               {tab === "match" && (
                 <MatchPane
                   draft={draft}
@@ -1032,8 +1043,20 @@ export function EndpointsPage({
     update({ cases });
   }
 
+  function askRemoveCase(item: CaseDraft): void {
+    if (draft === null || draft.cases.length <= 1 || draft.cases.at(-1)?.key === item.key) {
+      return;
+    }
+    setConfirm({
+      title: `Delete ${caseLabel(draft, item)}?`,
+      body: "The case leaves this draft now and is removed for callers when you save. This cannot be undone after save.",
+      confirm: "Delete case",
+      run: () => removeCase(item.key),
+    });
+  }
+
   function removeCase(key: string): void {
-    if (draft === null || draft.cases.length <= 1) {
+    if (draft === null || draft.cases.length <= 1 || draft.cases.at(-1)?.key === key) {
       return;
     }
     const index = draft.cases.findIndex((item) => item.key === key);
@@ -1214,6 +1237,131 @@ function typing(target: EventTarget | null): boolean {
   );
 }
 
+function OverviewPane({
+  draft,
+  item,
+  readOnly = false,
+  onChange,
+  onMove,
+  onAskDelete,
+}: {
+  draft: Draft;
+  item: CaseDraft;
+  readOnly?: boolean;
+  onChange: (patch: Partial<CaseDraft>) => void;
+  onMove: (dir: -1 | 1) => void;
+  onAskDelete: (item: CaseDraft) => void;
+}) {
+  const otherwise = draft.cases.at(-1)?.key === item.key;
+  const namedCases = draft.cases.slice(0, -1);
+  const namedIndex = namedCases.findIndex((candidate) => candidate.key === item.key);
+  const position = namedIndex + 1;
+  const first = namedIndex <= 0;
+  const lastNamed = namedIndex === namedCases.length - 1;
+  const endpointOffNote = draft.enabled ? "" : " The endpoint itself is off, so no case currently runs.";
+
+  return (
+    <div className="overview">
+      <div className="overview-grid">
+        <section className="overview-section" aria-labelledby="case-details-title">
+          <h2 id="case-details-title">Case details</h2>
+          <p className="help">
+            {otherwise
+              ? "Fixed last. Runs only when no earlier enabled case matches."
+              : `Runs ${position} of ${namedCases.length} named cases. The first enabled match wins.`}
+            {endpointOffNote}
+          </p>
+          <label htmlFor="case-name">
+            Name
+            <input
+              id="case-name"
+              value={item.name}
+              disabled={readOnly || otherwise}
+              onChange={(event) => onChange({ name: event.target.value })}
+            />
+          </label>
+          <p className="help">
+            {otherwise ? "The fallback name is fixed." : "Shown in the case strip. Long names truncate there and remain full here."}
+          </p>
+          <label htmlFor="case-description">
+            Description
+            <textarea
+              id="case-description"
+              rows={8}
+              maxLength={4000}
+              value={item.description}
+              disabled={readOnly}
+              onChange={(event) => onChange({ description: event.target.value })}
+            />
+          </label>
+          <p className="help">Builder documentation only. Empty is valid; callers never receive this text.</p>
+        </section>
+
+        <section className="overview-section" aria-labelledby="case-control-title">
+          <h2 id="case-control-title">Control</h2>
+          <div className="control-row">
+            <div>
+              <strong>Case enabled</strong>
+              <p className="help">
+                {otherwise
+                  ? "Off means the route has no fallback response. A request with no earlier enabled match receives the no-match response."
+                  : "Off means matching skips this case and the next enabled case can run."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={item.enabled}
+              aria-label="Case enabled"
+              className={item.enabled ? "switch on" : "switch"}
+              disabled={readOnly}
+              onClick={() => onChange({ enabled: !item.enabled })}
+            >
+              {item.enabled ? "On" : "Off"}
+            </button>
+          </div>
+          <div className="control-row">
+            <div>
+              <strong>Order</strong>
+              <p className="help">
+                {otherwise
+                  ? "Otherwise stays last. It cannot be reordered."
+                  : "Move one position at a time among named cases. Order changes are saved with the endpoint."}
+              </p>
+            </div>
+            {!otherwise && (
+              <div className="order-buttons">
+                <button type="button" disabled={readOnly || first} onClick={() => onMove(-1)}>
+                  Move case up
+                </button>
+                <button type="button" disabled={readOnly || lastNamed} onClick={() => onMove(1)}>
+                  Move case down
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <section className="overview-danger" aria-labelledby="case-delete-title">
+        <h2 id="case-delete-title">Delete</h2>
+        {otherwise ? (
+          <p className="help">Otherwise is the fixed fallback and has no delete action.</p>
+        ) : readOnly ? (
+          <p className="help">Viewer role cannot delete cases.</p>
+        ) : (
+          <>
+            <p>Deletes only this case. The endpoint, other cases, and the request log remain.</p>
+            <button type="button" className="text danger" onClick={() => onAskDelete(item)}>
+              Delete case
+            </button>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function MatchPane({
   draft,
   item,
@@ -1229,7 +1377,7 @@ function MatchPane({
   const params = pathParams(draft.path);
   return (
     <fieldset className="stack plain" disabled={readOnly}>
-      <p className="help">Cases run from left to right. The first match wins. Otherwise runs last.</p>
+      <p className="help">Cases run from left to right. The first enabled match wins. Otherwise runs last.</p>
       {params.length > 0 && (
         <p className="chips">
           {params.map((name) => (
@@ -1288,12 +1436,6 @@ function MatchPane({
                 Remove condition
               </button>
             </div>
-          )}
-          {!otherwise && item.name !== "Otherwise" && (
-            <label htmlFor="case-name">
-              Name
-              <input id="case-name" value={item.name} onChange={(event) => onChange({ name: event.target.value })} />
-            </label>
           )}
           <div className="actions">
             <button

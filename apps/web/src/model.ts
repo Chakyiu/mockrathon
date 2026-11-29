@@ -8,7 +8,7 @@ import {
 export { DEFAULT_MAX_ASSET_BYTES };
 
 export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
-export const TABS = ["match", "respond", "script", "auth", "test"] as const;
+export const TABS = ["overview", "match", "respond", "script", "auth", "test"] as const;
 export type Tab = (typeof TABS)[number];
 export type Format = "json" | "xml" | "text" | "binary" | "none" | "script";
 export type AuthMode = "inherit" | AuthKind;
@@ -45,6 +45,8 @@ export type CaseDraft = {
   key: string;
   id: string | null;
   name: string;
+  description: string;
+  enabled: boolean;
   query: Predicate[];
   headerPredicates: Predicate[];
   bodyMatchKind: "none" | "json" | "raw";
@@ -72,7 +74,9 @@ export type ServerMock = {
   id: string;
   folder_id: string | null;
   name: string;
+  description: string | null;
   enabled: boolean;
+  case_enabled: boolean;
   method: string;
   path_template: string;
   priority: number;
@@ -203,6 +207,8 @@ export function blankCase(name: string): CaseDraft {
     key: newKey(),
     id: null,
     name,
+    description: "",
+    enabled: true,
     query: [],
     headerPredicates: [],
     bodyMatchKind: "none",
@@ -415,6 +421,7 @@ export function caseBody(draft: Draft, item: CaseDraft, index: number): Record<s
   const priority = last ? 0 : (draft.cases.length - 1 - index) * 10;
   const body: Record<string, unknown> = {
     name: last ? "Otherwise" : item.name.trim() || "Case",
+    description: item.description,
     folder_id: draft.folderId,
     method: draft.method,
     path_template: draft.path,
@@ -423,6 +430,7 @@ export function caseBody(draft: Draft, item: CaseDraft, index: number): Record<s
     response_status: item.status,
     response_headers: cleanHeaders(item.responseHeaders),
     enabled: draft.enabled,
+    case_enabled: item.enabled,
     match_query: last ? [] : cleanPredicates(item.query),
     match_headers: last ? [] : cleanPredicates(item.headerPredicates),
     match_body: last ? null : matchBody(item),
@@ -532,6 +540,8 @@ function caseFromMock(mock: ServerMock, profiles: Profile[], assets: AssetRef[])
     key: mock.id,
     id: mock.id,
     name: mock.name,
+    description: mock.description ?? "",
+    enabled: mock.case_enabled,
     query: asPredicates(mock.match_query),
     headerPredicates: asPredicates(mock.match_headers),
     bodyMatchKind: bodyKind(mock.match_body),

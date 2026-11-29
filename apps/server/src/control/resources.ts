@@ -388,7 +388,9 @@ function mockRow(
     project_id: projectId,
     folder_id: folderId,
     name: input.name,
+    description: input.description ?? null,
     enabled: input.enabled ? 1 : 0,
+    case_enabled: input.case_enabled ? 1 : 0,
     method: input.method,
     path_template: input.path_template,
     priority: input.priority,
@@ -439,6 +441,9 @@ function mockPatch(input: MockPatch): Partial<Omit<MocksTable, "id" | "project_i
   if (input.name !== undefined) {
     patch.name = input.name;
   }
+  if (input.description !== undefined) {
+    patch.description = input.description;
+  }
   if (input.method !== undefined) {
     patch.method = input.method;
   }
@@ -469,6 +474,9 @@ function mockPatch(input: MockPatch): Partial<Omit<MocksTable, "id" | "project_i
   if (input.enabled !== undefined) {
     patch.enabled = input.enabled ? 1 : 0;
   }
+  if (input.case_enabled !== undefined) {
+    patch.case_enabled = input.case_enabled ? 1 : 0;
+  }
   return patch;
 }
 
@@ -498,8 +506,10 @@ export function toMock(row: MocksTable) {
     id: row.id,
     project_id: row.project_id,
     name: row.name,
+    description: row.description,
     folder_id: row.folder_id,
     enabled: row.enabled === 1,
+    case_enabled: row.case_enabled === 1,
     method: row.method,
     path_template: row.path_template,
     priority: row.priority,

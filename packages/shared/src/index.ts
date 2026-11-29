@@ -183,6 +183,7 @@ export const folderPatchSchema = z.strictObject({
 
 export const mockCreateSchema = z.strictObject({
   name: z.string().trim().min(1).max(200),
+  description: z.string().max(4000).nullable().optional(),
   folder_id: z.uuid().nullable().optional(),
   method: methodSchema,
   path_template: z.string().refine(isPathTemplate, "invalid path_template"),
@@ -191,6 +192,7 @@ export const mockCreateSchema = z.strictObject({
   response_status: z.number().int().min(100).max(599).default(200),
   response_headers: responseHeadersSchema.default([]),
   enabled: z.boolean().default(true),
+  case_enabled: z.boolean().default(true),
   response_mode: z.enum(["static", "script"]).default("static"),
   script_source: z
     .string()
@@ -204,6 +206,7 @@ export const mockCreateSchema = z.strictObject({
 
 export const mockPatchSchema = z.strictObject({
   name: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(4000).nullable().optional(),
   folder_id: z.uuid().nullable().optional(),
   method: methodSchema.optional(),
   path_template: z.string().refine(isPathTemplate, "invalid path_template").optional(),
@@ -212,6 +215,7 @@ export const mockPatchSchema = z.strictObject({
   response_status: z.number().int().min(100).max(599).optional(),
   response_headers: responseHeadersSchema.optional(),
   enabled: z.boolean().optional(),
+  case_enabled: z.boolean().optional(),
   response_mode: z.enum(["static", "script"]).optional(),
   script_source: z
     .string()

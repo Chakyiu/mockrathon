@@ -439,6 +439,13 @@ textarea {
   border-radius: 4px;
 }
 
+.cases button[role="tab"] {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tabs button {
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -461,6 +468,11 @@ textarea {
 .cases .quiet {
   border: 0;
   background: transparent;
+}
+
+.cases .off {
+  margin-left: 6px;
+  font-size: 12px;
 }
 
 .well,
@@ -743,6 +755,71 @@ fieldset.plain {
 
 fieldset.respond.plain {
   padding: 16px;
+}
+
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 16px;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(240px, 0.8fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.overview-section,
+.overview-danger {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.overview-section h2,
+.overview-danger h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.overview-section textarea {
+  resize: vertical;
+}
+
+.control-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.control-row > div:first-child {
+  min-width: 0;
+}
+
+.order-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.overview-danger {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.overview-danger p {
+  margin: 0;
+}
+
+.overview-danger button {
+  align-self: flex-start;
 }
 
 .identity {
@@ -1142,7 +1219,8 @@ fieldset.respond.plain {
   }
 
   .figures,
-  .transfer-grid {
+  .transfer-grid,
+  .overview-grid {
     grid-template-columns: 1fr;
   }
 

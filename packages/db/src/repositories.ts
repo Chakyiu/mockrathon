@@ -167,6 +167,7 @@ export function listMatchCandidates(
     .selectAll()
     .where("project_id", "=", projectId)
     .where("enabled", "=", 1)
+    .where("case_enabled", "=", 1)
     .execute();
 }
 
