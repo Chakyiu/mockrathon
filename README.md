@@ -46,7 +46,7 @@ pnpm --filter @mockrathon/web test:browser
 
 ## Image
 
-Pushes to `main` publish `ghcr.io/chakyiu/mockrathon:latest` and `:sha-<short>`. A semver tag such as `v0.1.0` also publishes `:0.1.0`. `latest` moves only from `main`. The repository is private, so pulling needs a GitHub account that can read the package.
+Pushes to `main` publish `ghcr.io/chakyiu/mockrathon:latest` and `:sha-<short>`. A semver tag such as `v0.1.0` also publishes `:0.1.0`. `latest` moves only from `main`. The same workflow publishes `ghcr.io/chakyiu/mockrathon-mcp` with those tag rules, built from `Dockerfile.mcp`. The repository is private, so pulling needs a GitHub account that can read the package.
 
 ```bash
 docker login ghcr.io -u USERNAME
@@ -57,7 +57,7 @@ The image listens on the same ports as above and stores SQLite under `/data`. Mo
 
 ## Portainer
 
-Use `docker-compose.portainer.yml` under **Stacks → Add stack**. It runs one container from `ghcr.io/chakyiu/mockrathon:latest` and keeps SQLite on a named volume. The Postgres profile is in `docker-compose.yml`, not this stack. Deploy it on a standalone Docker environment (one replica). The image is `linux/amd64`.
+Use `docker-compose.portainer.yml` under **Stacks → Add stack**. It runs the app image `ghcr.io/chakyiu/mockrathon:latest` and the MCP image `ghcr.io/chakyiu/mockrathon-mcp:latest`, and keeps SQLite on a named volume. The Postgres profile is in `docker-compose.yml`, not this stack. Deploy it on a standalone Docker environment (one replica). Both images are `linux/amd64`.
 
 **Web editor:** paste the file. **Git repository:** `https://github.com/Chakyiu/mockrathon`, branch `main`, compose path `docker-compose.portainer.yml`. The repo is private, so the Git credential must be able to read it. Before the first deploy, add a registry for `ghcr.io` (GitHub username and a PAT with `read:packages`) under Portainer → Registries. The same login as `docker login ghcr.io` above.
 
@@ -67,9 +67,14 @@ Use `docker-compose.portainer.yml` under **Stacks → Add stack**. It runs one c
 | Mock traffic | `http://<docker-host>:8080/p/<slug>/...` (host 8080 → container 8080). |
 | Volume | `mockrathon-data` mounted at `/data` (database `mockrathon.db` and uploaded assets). Portainer lists it as `<stack>_mockrathon-data`. |
 | Env in the file | `MOCKRATHON_DATA_DIR=/data`, `DATABASE_URL=sqlite:///data/mockrathon.db`, `NODE_OPTIONS=--no-node-snapshot`. |
-| Optional stack env | `MOCKRATHON_BOOTSTRAP_EMAIL` and `MOCKRATHON_BOOTSTRAP_PASSWORD` (at least 12 characters). Set both as stack environment variables to create the first admin when the database has no users. Leave them unset to use the browser setup form. |
+| MCP | `http://127.0.0.1:8090/mcp` in the committed file (host `8090` → container `8090`). `GET /healthz` returns `{"status":"ok"}`. |
+| Optional stack env | `MOCKRATHON_BOOTSTRAP_EMAIL` and `MOCKRATHON_BOOTSTRAP_PASSWORD` (at least 12 characters). Set both as stack environment variables to create the first admin when the database has no users. Leave them unset to use the browser setup form. `MCP_AUTH_TOKEN` and `MOCKRATHON_API_KEY` belong on the MCP service. |
 
 The published ports listen on the Docker host, so another machine on the LAN can open the builder. Edit the left-hand port numbers in the compose file when 8080 or 8088 is already in use. The builder still displays the ingress origin as `http://127.0.0.1:8080`; call mocks on the host address above.
+
+## MCP
+
+The development server is `http://192.168.1.10:28090/mcp`. Health is `http://192.168.1.10:28090/healthz`. Clients send `Authorization: Bearer` and the `MCP_AUTH_TOKEN` value. Client setup, the Windows Pi connection, and the Mac client that is not installed yet are in [docs/mcp-connection.md](docs/mcp-connection.md). The ports in that guide are the NAS stack. They differ from the `127.0.0.1:8090` bind in the compose files.
 
 ## Create a mock
 
