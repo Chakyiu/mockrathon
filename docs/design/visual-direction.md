@@ -2,120 +2,174 @@
 
 ## Direction
 
-**Bench.** A warm paper workbench with a dark instrument set into it.
+**Precision Studio.** A crisp architectural light workbench with a deep obsidian code instrument set into it.
 
-The page around the work is light, warm, and quiet. Code, scripts, request bodies, and response bodies sit in a near-black well. That split is the thing to remember: you are at a bench, looking into a device, not inside a blue-gray SaaS dashboard.
+The chrome around the work is cool, light, and structured across three calm neutral planes: a soft slate canvas for navigation rails, crisp white surfaces for the header, editor, cards, and dialogs, and subtle sunken slate fills for grouped pills and hover states. Code, scripts, request payloads, and response bodies sit in a deep obsidian well with clean syntax highlighting and an integrated dark status footer.
 
-Density is the density of a local tool. Rows are short. Labels are specific. One copper action is allowed to be loud, and only when there is something to save or send.
+Density stays tailored to a daily local developer tool. Controls have clear tactile borders, micro-shadows, consistent 6px–12px radii, and unmistakable active/hover/focus feedback. One cobalt primary action carries the main commitment per view — loud when there are unsaved changes or a creation/send action, and quiet outline when clean.
 
 ## Type
 
 Two families. No third.
 
-| Role | Face | Use |
-|---|---|---|
-| UI | Schibsted Grotesk | Navigation, labels, buttons, tables, help |
-| Mono | IBM Plex Mono | Paths, methods, URLs, code, logs, status codes, timestamps |
-
-The HTML prototypes use Segoe UI and Cascadia Mono so they render with no network and no font files. Those are stand-ins, not the direction.
-
-| Style | Size | Line height | Weight |
+| Role | Face | Fallback stack (offline prototypes) | Use |
 |---|---|---|---|
-| Meta | 12px | 1.4 | 500 |
-| UI | 13px | 1.45 | 450 |
-| Body | 14px | 1.5 | 450 |
-| Section | 16px | 1.35 | 560 |
-| Empty title | 28px | 1.2 | 560 |
-| Code | 13px | 1.5 | 450 |
+| UI | Plus Jakarta Sans | `"Plus Jakarta Sans", "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif` | Navigation, labels, buttons, tables, headings, help |
+| Mono | JetBrains Mono | `"JetBrains Mono", "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace` | Paths, HTTP methods, URLs, status codes, code, logs, timestamps, durations |
 
-Nothing that must be read is below 12px. Paths and code do not use the UI face. The wordmark is the UI face at 16px, weight 560, not a logo illustration.
+Bundle `Plus Jakarta Sans` and `JetBrains Mono` in `apps/web` (for example via `@fontsource`). The standalone HTML prototypes rely only on the local fallback stack so they open cleanly with zero network requests and no build step.
+
+| Style | Size | Line height | Weight | Tracking / features |
+|---|---|---|---|---|
+| Micro / Table header | 11.5px–12px | 1.35 | 600 | `0.04em` uppercase only for short labels (1–3 words) and sidebar group headers |
+| Meta / Help | 12px | 1.45 | 500 | `tabular-nums` for counts and timestamps |
+| UI | 13px | 1.45 | 500 | Controls, nav rows, list rows, dense tables |
+| Body | 14px | 1.5 | 400 | Descriptions, dialog copy, form values |
+| Section heading | 15px–16px | 1.35 | 600 | `-0.01em` |
+| Page title | 22px | 1.25 | 650 | `-0.02em` |
+| KPI / Empty title | 28px | 1.15 | 650 | `-0.025em`, `tabular-nums` |
+| Code | 13px | 1.6 | 400 | `tabular-nums` in gutter line numbers |
+
+Nothing that must be read as prose is below 12px. Paths, status codes, latencies, and code always use the Mono face with tabular numerals where numeric. The brand mark pairs a compact 20×20 rounded-square emblem (`#111622` with a cobalt signal glyph) with the wordmark `Mockrathon` in the UI face at 15px, weight 650.
 
 ## Color
 
-Temperature is warm. Neutrals stay near gray-brown, with chroma low enough that they read as paper and ink. Two accents share lightness and chroma. Hue is the only difference. Status words do the rest of the work, so color is never the only signal.
+Temperature is cool neutral. Neutral surfaces keep chroma at or below `0.012` so they read as clean architectural alabaster and slate rather than warm beige or blue-gray SaaS clutter. One primary accent (cobalt) handles commitment, active selection, and focus; restrained low-chroma semantic tints support fast scanning of HTTP methods, status classes, live connectivity, and errors. Words always accompany status dots and tinted pills so color is never the sole signal.
 
-| Token | Value | Use |
+### Core neutral and accent tokens
+
+| Token | OKLCH | Hex | Use |
+|---|---|---|---|
+| `--canvas` | `oklch(0.972 0.006 255)` | `#F5F7FA` | Sidebar rail, endpoint list rail, app backdrop |
+| `--surface` | `oklch(1 0 0)` | `#FFFFFF` | Header, editor workspace, cards, tables, dialogs |
+| `--subtle` | `oklch(0.952 0.009 255)` | `#EEF1F6` | Sunken pills, segmented control tracks, chips, hover surfaces |
+| `--hover` | `oklch(0.935 0.011 255)` | `#E7ECF3` | Active hover on subtle controls |
+| `--ink` | `oklch(0.20 0.020 262)` | `#111622` | Primary text |
+| `--muted` | `oklch(0.47 0.028 258)` | `#525E73` | Secondary text, help text, icons |
+| `--subtle-text` | `oklch(0.52 0.025 258)` | `#5E6B80` | Section micro-labels, table column headers |
+| `--line` | `oklch(0.918 0.010 255)` | `#E2E6EE` | Hairline dividers, card edges, table row rules |
+| `--line-strong` | `oklch(0.865 0.014 255)` | `#CFD6E3` | Input borders, secondary button borders |
+| `--accent` | `oklch(0.51 0.19 258)` | `#2558D9` | Primary button fill, active tab underline, focus ring, selected highlight |
+| `--accent-hover` | `oklch(0.45 0.19 258)` | `#1D47B8` | Primary button hover |
+| `--accent-soft` | `oklch(0.96 0.022 258)` | `#EEF3FE` | Selected route tint, active pill surface, live-row flash |
+| `--accent-line` | `oklch(0.87 0.055 258)` | `#C8D8FC` | Selected route border, subtle active outlines |
+| `--on-accent` | `oklch(1 0 0)` | `#FFFFFF` | Text on primary cobalt fill |
+
+### Semantic feedback and HTTP method tokens
+
+| Token | Text hex | Surface hex | Border hex | Use |
+|---|---|---|---|---|
+| Success / Live / `GET` / 2xx | `#0F7652` | `#E9F7F1` | `#BCE5D4` | Live pill, 2xx status, Matched state, `GET` badge, Active status |
+| Info / `POST` | `#2558D9` | `#EEF3FE` | `#C8D8FC` | `POST` badge, primary selection tint |
+| Warning / Unsaved / `PUT` / 3xx–4xx | `#925405` | `#FEF6E6` | `#F5D89A` | Unsaved indicator, Paused/Reconnecting banner, Invited status, `PUT` badge, 4xx status |
+| Violet / `PATCH` | `#6D3EC4` | `#F4EFFD` | `#DCCBFB` | `PATCH` badge |
+| Danger / Error / `DELETE` / 5xx | `#B42333` | `#FDF0F1` | `#F6C5CA` | Validation errors, save failure banners, Unmatched state, `DELETE` badge, 5xx status, destructive actions |
+| Neutral / `HEAD` / `OPTIONS` / Off | `#475467` | `#EEF1F6` | `#D7DDE8` | `HEAD`, `OPTIONS`, disabled `Off` pills, revoked status |
+
+HTTP methods render as compact, fixed-width (`48px` in lists) monospace badges (`11px`, weight `600`, `5px` radius) using the restrained low-chroma tints above. Status words (`Matched`, `Unmatched`, `Active`, `Off`, `Saved`, `Unsaved`) always appear in text alongside any dot or tint.
+
+### Obsidian code well tokens
+
+| Token | Hex | Use |
 |---|---|---|
-| paper | `oklch(0.955 0.012 85)` | App background |
-| paper-2 | `oklch(0.925 0.016 85)` | Selected row, sunken strips |
-| raised | `oklch(0.985 0.006 85)` | Header, editor canvas, dialogs |
-| ink | `oklch(0.28 0.018 70)` | Text |
-| muted | `oklch(0.48 0.02 75)` | Secondary text. Still body contrast on paper. |
-| line | `oklch(0.86 0.016 85)` | Hairline rules and input borders |
-| copper | `oklch(0.50 0.12 52)` | Primary button fill, focus, live pulse, current tab |
-| clay | `oklch(0.50 0.12 28)` | Errors, unmatched, destructive text |
-| well | `oklch(0.24 0.015 70)` | Editor and log background |
-| well-text | `oklch(0.92 0.012 85)` | Text on a well |
-| well-muted | `oklch(0.75 0.02 80)` | Comments and punctuation on a well |
-| well-string | `oklch(0.82 0.07 80)` | String literals only |
+| `--well` | `#0F131C` | Code, script, and captured body background |
+| `--well-bar` | `#161B27` | Integrated well status bar and gutter hairline |
+| `--well-line` | `#232A3B` | Well border and internal divider |
+| `--well-text` | `#E5EAF4` | Primary code foreground |
+| `--well-muted` | `#8B97AE` | Line numbers, comments, punctuation |
+| `--well-key` | `#93B4FF` | JSON keys, XML tags, object properties |
+| `--well-string` | `#7DD3A8` | String literals |
+| `--well-number` | `#F5B971` | Numbers and booleans |
+| `--well-keyword` | `#C4A5FF` | JavaScript keywords |
+| `--well-danger` | `#FCA5AF` | Syntax and runtime error text inside the well footer |
+| `--well-error-bg` | `rgba(225, 68, 86, 0.14)` | Highlighted error line background (with `2px solid #F05264` left bar) |
 
-Hex equivalents used in the prototypes, checked as pairs:
+### Checked contrast pairs (WCAG AA)
 
-| Pair | Values | Intent |
-|---|---|---|
-| Ink on paper | `#1F1A14` on `#F3F0E8` | Body text |
-| Muted on paper | `#5E584E` on `#F3F0E8` | Secondary text |
-| Paper on copper | `#FFF8F3` on `#8F3E0C` | Primary button |
-| Clay on paper | `#8C2F24` on `#F3F0E8` | Error text |
-| Well text on well | `#E8E2D6` on `#1C1916` | Code |
-| String on well | `#E2B57A` on `#1C1916` | Literals |
+| Pair | Values | Ratio | Intent |
+|---|---|---|---|
+| Ink on surface | `#111622` on `#FFFFFF` | 18.1:1 | Body and headings |
+| Muted on canvas | `#525E73` on `#F5F7FA` | 6.0:1 | Secondary text and help |
+| White on accent | `#FFFFFF` on `#2558D9` | 6.0:1 | Primary button |
+| Danger on danger-soft | `#B42333` on `#FDF0F1` | 5.6:1 | Error banners and badges |
+| Success on success-soft | `#0F7652` on `#E9F7F1` | 5.2:1 | Live pill, 2xx, `GET` badge |
+| Warning on warning-soft | `#925405` on `#FEF6E6` | 5.6:1 | Unsaved, paused, 4xx, `PUT` badge |
+| Well text on well | `#E5EAF4` on `#0F131C` | 15.4:1 | Code foreground |
+| Well muted on well | `#8B97AE` on `#0F131C` | 6.4:1 | Line numbers and footer text |
 
-Focus is a 2px copper outline, 2px offset, on every control. It is never removed.
+Focus is a `2px solid var(--accent)` outline with `2px` offset (`:focus-visible`) on every interactive control, reinforced on inputs by a subtle focus ring (`0 0 0 3px rgba(37, 88, 217, 0.16)`). Focus styling is never removed.
 
-HTTP methods are mono words in the ink color. They are not a rainbow of pills. Matched, unmatched, saved, and failed are words. A clay or copper mark may sit beside the word. It does not replace it.
+## Spacing, shape, and elevation
 
-## Spacing and shape
-
-Base unit is 4px. Use 4, 8, 12, 16, 24, 32, 48.
+Base unit is `4px`. Use `4, 8, 12, 16, 20, 24, 32, 48`.
 
 | Element | Measure |
 |---|---|
-| Header | 52px |
-| Builder nav | 196px |
-| Endpoint list | 280px |
-| Inspector detail | 420px |
-| Row | 32px on a pointer layout |
-| Text input | 32px tall, 12px horizontal padding |
-| Primary button | 36px tall on a pointer layout, 44px when the layout is stacked |
-| Icon-only hit area | 44px even when the glyph is smaller |
-| Dialog | 480px wide, 24px padding |
-| Gap inside a form | 12px between fields, 4px between label and control |
+| Header | `54px` tall |
+| Builder / Admin nav rail | `204px` wide |
+| Endpoint list rail | `296px` wide |
+| Inspector detail pane | `440px` wide |
+| List / table row | `36px` (endpoint rows), `40px` (data tables), `34px` (inspector log rows) |
+| Text input / select | `34px` tall, `10px` horizontal padding |
+| Primary / secondary button | `34px`–`36px` tall on pointer layouts, `44px` on narrow/stacked layouts |
+| Icon-only hit area | `44px` minimum when stacked, `34px` on pointer toolbars |
+| Dialog | `480px` wide, `24px` padding, `12px` radius |
+| Gap inside forms | `14px` between fields, `5px` between label and control |
 
-Radius is 2px on inputs and wells, 4px on buttons. Cards are not the layout. Regions meet at hairlines.
+### Radii and borders
 
-Do not use a colored bar on the left edge of a card. Selection is a full-row `paper-2` fill.
+- **Controls, inputs, nav items, route rows:** `6px`
+- **Method badges:** `5px`
+- **Code wells, segmented controls, banners, dropdown menus:** `8px`
+- **Admin cards and table wrappers:** `10px`
+- **Dialogs:** `12px`
+- **Status pills and toggle switches:** `999px`
+
+### Elevation
+
+Depth stays quiet and functional — crisp `1px` borders carry structure, and micro-shadows lift only active chrome, floating menus, and modals:
+
+- **Control / active nav item:** `0 1px 2px rgba(15, 23, 42, 0.05)`
+- **Dropdown / popover:** `0 10px 24px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06)`
+- **Dialog:** `0 24px 48px -12px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.08)`
+
+Never place a decorative colored left-border strip on cards. Active navigation items elevate cleanly to `--surface` with a hairline border and shadow; selected endpoint rows use `--accent-soft` with a `1px` `--accent-line` outline.
 
 ## Motion
 
-One moment: when the inspector is live and a new request arrives, that row’s background flashes copper-tinted paper for 1.2 seconds, then settles. The header pulse updates with it.
+One signature moment: when the inspector is live and a new request arrives, the incoming row flashes soft cobalt (`--accent-soft`) for `1.2s` and settles smoothly to `--surface`. The emerald live dot in the header uses a subtle `2.4s` breathing halo while connected.
 
-Everything else is a 120ms color or border change. Do not animate width, height, or layout. Honor `prefers-reduced-motion`: no flash, no pulse, instant state changes.
+All other interactive transitions (button fill, border color, row hover, switch thumb slide) are `120ms ease`. Do not animate layout widths or heights. Under `prefers-reduced-motion: reduce`, disable the live pulse animation, replace the row flash with an immediate highlight, and make state transitions instant.
 
 ## Controls
 
 | Control | Rule |
 |---|---|
-| Primary button | Copper fill, light label. One per view. Quiet (ink outline, no fill) when there is nothing to save. |
-| Secondary | Transparent, ink label, hairline border. |
-| Destructive | Ink or clay text button. Never the copper fill. A confirm dialog names the object. |
-| Tabs | Text tabs with a 2px copper underline on the current tab. Arrow keys move between them. |
-| Switch | “Enabled” is a labeled switch, not a lone checkbox. Off state text is “Off”. |
-| Tables | 13px. Header is meta, uppercase only for column labels of three words or fewer. Numeric and mono columns align right when they are numbers, left when they are codes. |
-| Empty | One sentence naming what is missing, the next action as a button, and no illustration. |
-| Error | Inline, under the field or at the top of the pane that failed. Say what happened and what is still safe. |
-| Disabled | 40% opacity is not enough. Disabled controls use muted text, a not-allowed cursor, and `aria-disabled` or the `disabled` attribute. |
+| Primary button | Cobalt fill (`--accent`), white label, subtle inner top highlight. One per view. Turns quiet outline (`Saved`, disabled) when there are no unsaved changes. |
+| Secondary button | Crisp white surface, `--line-strong` border, subtle micro-shadow, hover to `--subtle`. |
+| Quiet / ghost button | Transparent at rest, `--subtle` fill on hover. Used for compact inline actions (`Add case`, `Copy`, `More`, table row actions). |
+| Destructive | Crimson text (`--danger`) on transparent or `--danger-soft` hover. Never uses the cobalt primary fill. Always confirms with a dialog naming the object. |
+| Tabs | Underline tabs with a `2px` cobalt bottom bar on the selected tab and subtle hover tint. Arrow keys move between them. |
+| Case strip | Horizontal pill tabs with a compact sequence index (`1`, `2`, `Else`) so evaluation order is legible at a glance. |
+| Segmented control | Sunken `--subtle` track (`border-radius: 8px`, `3px` padding) with an elevated `--surface` active segment and micro-shadow. |
+| Switch | True pill toggle (`36×20px` track, `16px` white thumb, emerald fill when On, neutral slate when Off) paired with explicit `On` / `Off` text. |
+| Status pills | Rounded `999px` chips with a `6px` semantic dot + word (`Live · 12`, `Active`, `Invited`, `Disabled`, `Off`, `200`, `404`). |
+| Tables | Crisp `13px` rows inside a `10px`-radius bordered white card wrapper, subtle `--canvas` header row with `11.5px` uppercase meta labels, row hover tint, right-aligned `tabular-nums` for counts and durations. |
+| Empty | Clean centered/left-aligned block with a subtle monochrome geometric icon, one concise heading, one sentence naming what is missing, and the next action as a primary button. |
+| Error | Inline crimson text under the invalid field, or a tinted `--danger-soft` banner with `--danger-line` border at the top of the pane that failed. Always states what happened and what is still safe. |
+| Disabled | Muted text (`--subtle-text`), `--canvas` background, `not-allowed` cursor, and native `disabled` or `aria-disabled`. Never rely on raw opacity alone. |
 
 ## Editor well
 
-The well is the dark instrument. It is not a card floating on a shadow.
+The obsidian well is the focal instrument for response bodies, scripts, and captured traffic payloads.
 
-- Padding 16px
-- Line numbers in well-muted, 2 characters wide, right-aligned
-- Current error line gets a clay left rule inside the well only (it marks a line, not a card)
-- Tab inserts two spaces
-- Wrapping is off. The well scrolls horizontally
-- Placeholder text is a comment in the language of the body, not marketing copy
+- Rounded `8px` container with `1px solid var(--well-line)` border
+- Code area: `14px 16px` padding, `JetBrains Mono` at `13px / 1.6`, wrapping off with clean horizontal scroll
+- Right-aligned tabular line numbers in `--well-muted` with subtle gutter separation
+- Error line gets `--well-error-bg` and a `2px solid #F05264` inner left bar (marking a code line, not a card)
+- Integrated dark footer bar (`34px` tall, `--well-bar` background, top divider `--well-line`) holding cursor position (`Ln 1, Col 1`), `Format` action, and live parse status (`Valid JSON` with emerald dot or crimson parser message)
+- Tab inserts two spaces; placeholder text is a comment in the active language
 
 ## Prototype fidelity
 
-`docs/design/prototypes/` is a behavior sketch of this direction: real copy, working tabs, and the main states. It is allowed to use system fonts and simple CSS highlights. The product editor uses a real syntax highlighter, specified in `ux-notes.md`.
+`docs/design/prototypes/` contains three self-contained, interactive HTML prototypes (`builder.html`, `inspector.html`, `admin.html`) implementing this visual system with realistic product copy, all primary screens and states, working tabs, dialogs, and responsive layouts. They require no build step, no server, and no external assets. The shipped application (`apps/web`) pairs this exact visual system with Monaco for syntax-highlighted editing (`ux-notes.md`).

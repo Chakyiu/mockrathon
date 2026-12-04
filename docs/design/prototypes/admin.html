@@ -6,268 +6,850 @@
 <title>Mockrathon — Admin</title>
 <style>
   :root {
-    --paper: #F3F0E8;
-    --paper-2: #E7E1D4;
-    --raised: #FBF9F4;
-    --ink: #1F1A14;
-    --muted: #5E584E;
-    --line: #D9D2C4;
-    --copper: #8F3E0C;
-    --on-copper: #FFF8F3;
-    --clay: #8C2F24;
-    --well: #1C1916;
-    --well-text: #E8E2D6;
-    --danger-bg: #F8EBE7;
-    --sans: "Segoe UI", "Segoe UI Variable Text", "Helvetica Neue", sans-serif;
-    --mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+    --canvas: #F5F7FA;
+    --surface: #FFFFFF;
+    --subtle: #EEF1F6;
+    --hover: #E7ECF3;
+    --ink: #111622;
+    --muted: #525E73;
+    --subtle-text: #5E6B80;
+    --line: #E2E6EE;
+    --line-strong: #CFD6E3;
+
+    --accent: #2558D9;
+    --accent-hover: #1D47B8;
+    --accent-soft: #EEF3FE;
+    --accent-line: #C8D8FC;
+    --on-accent: #FFFFFF;
+
+    --success: #0F7652;
+    --success-dot: #10B981;
+    --success-soft: #E9F7F1;
+    --success-line: #BCE5D4;
+
+    --warning: #925405;
+    --warning-dot: #D97706;
+    --warning-soft: #FEF6E6;
+    --warning-line: #F5D89A;
+
+    --danger: #B42333;
+    --danger-dot: #E11D48;
+    --danger-soft: #FDF0F1;
+    --danger-line: #F6C5CA;
+
+    --neutral-badge: #475467;
+    --neutral-badge-line: #D7DDE8;
+
+    --well: #0F131C;
+    --well-bar: #161B27;
+    --well-line: #232A3B;
+    --well-text: #E5EAF4;
+    --well-muted: #8B97AE;
+    --well-key: #93B4FF;
+    --well-string: #7DD3A8;
+    --well-number: #F5B971;
+
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 10px 24px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
+    --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+
+    --sans: "Plus Jakarta Sans", "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
   }
+
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: var(--sans); font-size: 13px; line-height: 1.45; color: var(--ink); background: var(--paper); }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--sans); font-size: 13px; line-height: 1.45;
+    color: var(--ink); background: var(--canvas);
+    -webkit-font-smoothing: antialiased;
+  }
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
-  .preview { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; background: var(--ink); color: var(--paper); }
-  .preview span { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
-  .preview button { background: transparent; color: var(--paper); border: 1px solid #5c554c; min-height: 32px; padding: 0 10px; border-radius: 4px; }
-  .preview button[aria-pressed="true"] { background: var(--copper); border-color: var(--copper); }
-  .preview .note { text-transform: none; letter-spacing: 0; opacity: 0.8; margin-left: auto; }
-  header { height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--raised); border-bottom: 1px solid var(--line); }
-  .mark { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; font-weight: 600; font-size: 16px; }
-  .mark i { width: 12px; height: 12px; background: var(--copper); display: block; }
-  .shell { display: flex; min-height: calc(100vh - 100px); }
-  nav { width: 196px; flex: none; border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; }
-  nav button { text-align: left; background: transparent; border: 0; border-radius: 4px; min-height: 32px; padding: 0 10px; }
-  nav button[aria-current="page"], [data-role][aria-current="true"] { background: var(--paper-2); font-weight: 600; }
-  main { flex: 1; padding: 24px; background: var(--raised); max-width: 980px; }
-  h2 { margin: 0 0 8px; font-size: 20px; }
-  .lead { color: var(--muted); margin-top: 0; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 24px; }
-  .stat { background: var(--paper); border: 1px solid var(--line); border-radius: 2px; padding: 12px; }
-  .stat b { display: block; font-size: 28px; line-height: 1.2; font-weight: 560; }
-  .stat span { color: var(--muted); font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 0 8px; height: 36px; border-bottom: 1px solid var(--line); }
-  th { font-size: 12px; color: var(--muted); font-weight: 600; }
-  .mono { font-family: var(--mono); font-size: 12px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* Preview harness */
+  .preview {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    padding: 8px 16px; background: var(--well); color: var(--well-text);
+    border-bottom: 1px solid var(--well-line); font-size: 12px;
+  }
+  .preview-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--well-muted); margin-right: 4px;
+  }
+  .preview button {
+    background: transparent; color: var(--well-text);
+    border: 1px solid var(--well-line); border-radius: 999px;
+    height: 26px; padding: 0 10px; font-size: 12px; font-weight: 500;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  .preview button:hover { background: var(--well-bar); border-color: #364159; }
+  .preview button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .preview .note { color: var(--well-muted); margin-left: auto; font-size: 12px; }
+
+  .app { min-height: calc(100% - 43px); display: flex; flex-direction: column; }
+
+  /* Header */
+  .topbar {
+    height: 54px; flex: none;
+    display: flex; align-items: center; gap: 12px; padding: 0 16px;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .mark {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--ink); text-decoration: none; font-weight: 650; font-size: 15px;
+    letter-spacing: -0.02em; flex: none;
+  }
+  .mark:hover { text-decoration: none; }
+  .mark-emblem {
+    width: 24px; height: 24px; border-radius: 6px; background: var(--ink); color: var(--surface);
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .admin-badge {
+    height: 22px; padding: 0 8px; border-radius: 999px;
+    background: var(--subtle); border: 1px solid var(--neutral-badge-line);
+    color: var(--neutral-badge); font-size: 11.5px; font-weight: 650;
+    display: inline-flex; align-items: center;
+  }
+  .spacer { flex: 1; }
+  .back-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 34px; padding: 0 12px; border-radius: 6px;
+    border: 1px solid var(--line-strong); background: var(--surface);
+    color: var(--ink); font-size: 12.5px; font-weight: 500;
+    box-shadow: var(--shadow-xs); text-decoration: none;
+  }
+  .back-link:hover { background: var(--canvas); text-decoration: none; }
+
+  /* Shell & Left Nav */
+  .shell { display: flex; flex: 1; min-height: 0; }
+  nav.rail {
+    width: 204px; flex: none;
+    background: var(--canvas); border-right: 1px solid var(--line);
+    padding: 12px 10px; display: flex; flex-direction: column; gap: 2px;
+  }
+  nav.rail button {
+    display: flex; align-items: center; gap: 9px; width: 100%;
+    height: 34px; padding: 0 10px; border-radius: 6px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--muted); font-size: 13px; font-weight: 500; text-align: left;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  nav.rail button svg { flex: none; color: var(--subtle-text); }
+  nav.rail button:hover { background: var(--subtle); color: var(--ink); }
+  nav.rail button[aria-current="page"] {
+    background: var(--surface); color: var(--ink); font-weight: 600;
+    border-color: var(--line); box-shadow: var(--shadow-xs);
+  }
+  nav.rail button[aria-current="page"] svg { color: var(--accent); }
+
+  main { flex: 1; min-width: 0; overflow-y: auto; padding: 28px 32px 48px; }
+  .container { max-width: 1020px; }
+
   .section { display: none; }
   .section.is-on { display: block; }
-  .primary, .ghost { min-height: 36px; border-radius: 4px; padding: 0 12px; }
-  .primary { background: var(--copper); color: var(--on-copper); border: 1px solid var(--copper); }
-  .ghost { background: transparent; border: 1px solid var(--line); }
-  .field { margin-bottom: 12px; max-width: 420px; }
-  label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
-  input, select { width: 100%; min-height: 32px; border: 1px solid var(--line); border-radius: 2px; background: var(--paper); padding: 0 8px; }
-  .help { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
-  .error { color: var(--clay); font-size: 12px; margin: 4px 0 0; display: none; }
-  .app[data-state="settings-error"] .error { display: block; }
-  .quiet { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); max-width: 520px; }
-  .back { margin-left: auto; color: inherit; }
-  dialog { border: 1px solid var(--line); border-radius: 4px; padding: 24px; background: var(--raised); width: 480px; }
-  dialog h2 { font-size: 16px; }
-  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-  .checks { display: grid; gap: 8px; margin: 12px 0; }
-  .well { background: var(--well); color: var(--well-text); padding: 16px; border-radius: 2px; font-family: var(--mono); font-size: 12px; }
-  @media (max-width: 800px) {
-    .stats { grid-template-columns: 1fr 1fr; }
-    nav { width: 148px; }
-    .primary, .ghost, nav button { min-height: 44px; }
+
+  .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 6px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+  h2 { margin: 0 0 10px; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 20px; font-size: 13.5px; }
+  .help { color: var(--muted); font-size: 12px; margin: 4px 0 0; line-height: 1.45; }
+  .error { color: var(--danger); font-size: 12px; font-weight: 500; margin: 4px 0 0; display: none; }
+  .app[data-state="settings-error"] .error-port { display: block; }
+
+  /* Buttons & Inputs */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 34px; padding: 0 12px; border-radius: 6px;
+    font-size: 13px; font-weight: 500; white-space: nowrap;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+    box-shadow: var(--shadow-xs);
+    transition: background 120ms ease, border-color 120ms ease;
   }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  .btn:hover:not(:disabled) { background: var(--canvas); border-color: #BFC8D8; }
+  .btn:disabled {
+    background: var(--canvas); color: var(--subtle-text); border-color: var(--line);
+    box-shadow: none; cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+    box-shadow: var(--shadow-xs), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-ghost { border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); }
+  .btn-ghost:hover:not(:disabled) { background: var(--subtle); color: var(--ink); }
+  .btn-danger { border-color: var(--danger-line); background: var(--surface); color: var(--danger); }
+  .btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
+  .btn-danger-text { border-color: transparent; background: transparent; box-shadow: none; color: var(--danger); }
+  .btn-danger-text:hover:not(:disabled) { background: var(--danger-soft); }
+  .btn-sm { height: 28px; padding: 0 9px; font-size: 12px; }
+
+  .field { margin-bottom: 14px; max-width: 440px; display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+  input[type="text"], input[type="email"], input[type="password"], input[type="date"], input:not([type]), select {
+    height: 34px; padding: 0 10px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--surface); color: var(--ink); font-size: 13px; box-shadow: var(--shadow-xs);
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 88, 217, 0.14); }
+  select {
+    padding-right: 28px; appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23525E73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center;
+  }
+
+  /* Cards & KPIs */
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px 20px;
+  }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 16px 18px;
+  }
+  .stat-label { font-size: 11.5px; font-weight: 600; color: var(--subtle-text); text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat-val {
+    display: flex; align-items: baseline; gap: 8px;
+    margin: 8px 0 4px; font-size: 28px; line-height: 1.1; font-weight: 650;
+    letter-spacing: -0.025em; font-variant-numeric: tabular-nums;
+  }
+  .stat-sub { font-size: 12px; color: var(--muted); }
+
+  .summary-strip {
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    padding: 10px 16px; margin-bottom: 24px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    font-family: var(--mono); font-size: 12px; color: var(--muted);
+  }
+  .summary-strip strong { color: var(--ink); font-weight: 600; }
+
+  /* Tables */
+  .table-card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; padding: 10px 14px;
+    font-size: 11px; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--subtle-text); background: var(--canvas); border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #FAFBFD; }
+  .num { text-align: right; }
+
+  /* Badges */
+  .mbadge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 48px; height: 20px; border-radius: 5px;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 650;
+    letter-spacing: 0.03em; border: 1px solid transparent;
+  }
+  .m-GET { background: var(--success-soft); color: var(--success); border-color: var(--success-line); }
+  .m-POST { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 21px; padding: 0 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+  }
+  .pill-ok { background: var(--success-soft); color: var(--success); border-color: var(--success-line); }
+  .pill-warn { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-line); }
+  .pill-off { background: var(--subtle); color: var(--neutral-badge); border-color: var(--neutral-badge-line); }
+  .pill-accent { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .dot-ok { background: var(--success-dot); }
+  .dot-warn { background: var(--warning-dot); }
+
+  .person-cell { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; }
+  .avatar {
+    width: 24px; height: 24px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-line);
+    font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  }
+
+  .callout {
+    padding: 11px 14px; border-radius: 8px; margin-bottom: 16px;
+    background: var(--accent-soft); border: 1px solid var(--accent-line);
+    color: var(--accent); font-size: 12.5px; font-weight: 500;
+  }
+
+  .filter-bar {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: end;
+    padding: 14px 16px; margin-bottom: 16px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .filter-bar label {
+    display: flex; flex-direction: column; gap: 4px;
+    font-size: 11.5px; font-weight: 600; color: var(--subtle-text);
+  }
+
+  .well {
+    margin: 10px 0 0; padding: 14px 16px; border-radius: 8px;
+    background: var(--well); border: 1px solid var(--well-line);
+    color: var(--well-text); font-family: var(--mono); font-size: 12px; line-height: 1.55;
+    overflow: auto;
+  }
+  .well .k { color: var(--well-key); }
+  .well .s { color: var(--well-string); }
+  .well .n { color: var(--well-number); }
+
+  .check-mark { color: var(--success); font-weight: 700; }
+  .dash-mark { color: var(--line-strong); }
+
+  .inline-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
+  .inline-grid label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; }
+
+  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; max-width: 560px; }
+  .danger-card {
+    margin-top: 20px; max-width: 600px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px;
+  }
+  .danger-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 0; border-top: 1px solid var(--line);
+  }
+  .danger-row:first-of-type { border-top: 0; padding-top: 4px; }
+
+  .secret-box {
+    padding: 12px 14px; border-radius: 8px;
+    background: var(--well); color: var(--well-string);
+    font-family: var(--mono); font-size: 13px; word-break: break-all; margin: 12px 0;
+  }
+
+  dialog {
+    border: 1px solid var(--line); border-radius: 12px; padding: 24px;
+    background: var(--surface); color: var(--ink); width: min(460px, calc(100% - 32px));
+    box-shadow: var(--shadow-lg);
+  }
+  dialog::backdrop { background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(2px); }
+  dialog h2 { margin: 0 0 6px; font-size: 16px; }
+  dialog .dialog-desc { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
+  dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+  @media (max-width: 960px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .inline-grid { grid-template-columns: 1fr; }
+    .settings-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    nav.rail { width: 156px; }
+    main { padding: 18px 16px; }
+    .stats { grid-template-columns: 1fr; }
+    .btn, nav.rail button { min-height: 44px; height: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
 </style>
 </head>
 <body>
-<div class="preview" role="region" aria-label="Design preview">
-  <span>Preview</span>
+<div class="preview" role="region" aria-label="Design preview controls">
+  <span class="preview-label">Preview</span>
   <button type="button" data-state="ready" aria-pressed="true">Install in use</button>
   <button type="button" data-state="solo">Only you</button>
   <button type="button" data-state="settings-error">Port invalid</button>
   <button type="button" data-state="audit-empty">Audit empty</button>
-  <span class="note">Admin is a separate shell. Management keys are not mock credentials.</span>
+  <span class="note">Admin portal · Separate shell · Management keys are not mock credentials</span>
 </div>
+
 <div class="app" id="app" data-state="ready">
-  <header>
-    <a class="mark" href="builder.html"><i aria-hidden="true"></i> Mockrathon</a>
-    <strong>Admin</strong>
-    <a class="back" href="builder.html">Back to Northwind Billing</a>
+  <header class="topbar">
+    <a class="mark" href="builder.html">
+      <span class="mark-emblem" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="3" width="4" height="10" rx="1.2" fill="#FFFFFF"/>
+          <rect x="8.5" y="3" width="5.5" height="4.2" rx="1.2" fill="#60A5FA"/>
+          <rect x="8.5" y="9" width="5.5" height="4" rx="1.2" fill="#93C5FD" fill-opacity="0.55"/>
+        </svg>
+      </span>
+      Mockrathon
+    </a>
+    <span class="admin-badge">Admin</span>
+    <span class="spacer"></span>
+    <a class="back-link" href="builder.html">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      Back to Northwind Billing
+    </a>
   </header>
+
   <div class="shell">
-    <nav aria-label="Admin">
-      <button type="button" data-section="overview" aria-current="page">Overview</button>
-      <button type="button" data-section="people">People</button>
-      <button type="button" data-section="roles">Roles</button>
-      <button type="button" data-section="workspaces">Workspaces</button>
-      <button type="button" data-section="keys">Management keys</button>
-      <button type="button" data-section="audit">Audit log</button>
-      <button type="button" data-section="settings">Settings</button>
+    <nav class="rail" aria-label="Admin">
+      <button type="button" data-section="overview" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Overview
+      </button>
+      <button type="button" data-section="people">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        People
+      </button>
+      <button type="button" data-section="roles">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Roles
+      </button>
+      <button type="button" data-section="workspaces">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+        Workspaces
+      </button>
+      <button type="button" data-section="keys">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+        Management keys
+      </button>
+      <button type="button" data-section="audit">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+        Audit log
+      </button>
+      <button type="button" data-section="settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+        Settings
+      </button>
     </nav>
+
     <main>
-      <section class="section is-on" id="overview">
-        <h2>Overview</h2>
-        <p class="lead">Today, across every workspace on this install.</p>
-        <div class="stats">
-          <div class="stat"><b>1,284</b><span>Requests today</span></div>
-          <div class="stat"><b>37</b><span>Unmatched today · 2.9%</span></div>
-          <div class="stat"><b>4</b><span>Script stops today</span></div>
-          <div class="stat"><b>3</b><span>Workspaces</span></div>
-        </div>
-        <h2>Busiest routes today</h2>
-        <table>
-          <thead><tr><th>Method</th><th>Path</th><th>Workspace</th><th>Count</th></tr></thead>
-          <tbody>
-            <tr><td class="mono">POST</td><td class="mono">/v1/invoices/:invoiceId/pay</td><td>Northwind Billing</td><td>640</td></tr>
-            <tr><td class="mono">GET</td><td class="mono">/v1/customers/:customerId</td><td>Northwind Billing</td><td>410</td></tr>
-            <tr><td class="mono">POST</td><td class="mono">/oauth/token</td><td>Northwind Billing</td><td>120</td></tr>
-            <tr><td class="mono">GET</td><td class="mono">/catalog</td><td>Partner sandbox</td><td>77</td></tr>
-            <tr><td class="mono">GET</td><td class="mono">/health</td><td>Northwind Billing</td><td>37</td></tr>
-          </tbody>
-        </table>
-      </section>
-      <section class="section" id="people">
-        <h2>People</h2>
-        <p class="lead" id="people-lead">Accounts that can sign in to this install.</p>
-        <p><button type="button" class="primary" id="invite">Invite person</button></p>
-        <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Workspaces</th><th>Status</th><th>Last signed in</th></tr></thead>
-          <tbody id="people-rows">
-            <tr><td>Local owner</td><td>owner@localhost</td><td>Owner</td><td>All</td><td>Active</td><td>Today</td></tr>
-            <tr class="extra"><td>Billing author</td><td>author@localhost</td><td>Author</td><td>Northwind Billing</td><td>Active</td><td>Yesterday</td></tr>
-            <tr class="extra"><td>QA viewer</td><td>qa@localhost</td><td>Viewer</td><td>Northwind Billing</td><td>Invited</td><td>Never</td></tr>
-          </tbody>
-        </table>
-        <p class="help" id="solo-help" hidden>You are the only person on this install.</p>
-      </section>
-      <section class="section" id="roles">
-        <h2>Roles</h2>
-        <p class="lead">Owner, Maintainer, Author, and Viewer are presets. A custom role starts as a copy of Author. A role that still has people cannot be deleted.</p>
-        <div class="row-actions" id="role-list" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button type="button" class="ghost" data-role="owner">Owner</button>
-          <button type="button" class="ghost" data-role="maintainer">Maintainer</button>
-          <button type="button" class="ghost" data-role="author" aria-current="true">Author</button>
-          <button type="button" class="ghost" data-role="viewer">Viewer</button>
-        </div>
-        <div class="checks" id="perm-list" aria-label="Permissions"></div>
-        <button type="button" class="primary" id="new-role">New custom role</button>
-      </section>
-      <section class="section" id="workspaces">
-        <h2>Workspaces</h2>
-        <p class="lead">Each workspace has its own base URL. Authors write paths without the prefix.</p>
-        <p><button type="button" class="primary">New workspace</button></p>
-        <table>
-          <thead><tr><th>Name</th><th>Base URL</th><th>Endpoints</th><th>Members</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            <tr><td>Northwind Billing</td><td class="mono">http://127.0.0.1:4010</td><td>5</td><td>3</td><td>Active</td><td><button type="button" class="ghost export-ws">Export</button></td></tr>
-            <tr><td>Partner sandbox</td><td class="mono">http://127.0.0.1:4010/w/partner-sandbox</td><td>2</td><td>1</td><td>Active</td><td><button type="button" class="ghost export-ws">Export</button></td></tr>
-            <tr><td>Empty demo</td><td class="mono">http://127.0.0.1:4010/w/empty-demo</td><td>0</td><td>1</td><td>Disabled</td><td><button type="button" class="ghost export-ws">Export</button></td></tr>
-          </tbody>
-        </table>
-      </section>
-      <section class="section" id="keys">
-        <h2>Management keys</h2>
-        <p class="lead">Keys that call this install. They do not authenticate a mocked API. Mock credentials live in Auth profiles.</p>
-        <p><button type="button" class="primary" id="new-key">New management key</button></p>
-        <table>
-          <thead><tr><th>Name</th><th>Prefix</th><th>Created</th><th>Last used</th></tr></thead>
-          <tbody>
-            <tr><td>CI sync</td><td class="mono">mr_live_••••4f2a</td><td>Nov 2</td><td>Today</td></tr>
-          </tbody>
-        </table>
-      </section>
-      <section class="section" id="audit">
-        <h2>Audit log</h2>
-        <p class="lead">Changes to this install. Caller traffic stays in the workspace inspector.</p>
-        <div class="row-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <label>Person <select aria-label="Filter by person"><option>Anyone</option><option>Local owner</option></select></label>
-          <label>Action <select aria-label="Filter by action"><option>Any action</option><option>Endpoint saved</option><option>Person invited</option><option>Settings saved</option></select></label>
-          <label>From <input type="date" aria-label="From" value="2026-11-01"></label>
-          <label>To <input type="date" aria-label="To" value="2026-11-28"></label>
-        </div>
-        <div id="audit-table">
-          <table>
-            <thead><tr><th>Time</th><th>Person</th><th>Action</th><th>Target</th><th>Result</th></tr></thead>
-            <tbody>
-              <tr><td class="mono">10:02</td><td>Local owner</td><td>Endpoint saved</td><td class="mono">POST /v1/invoices/:invoiceId/pay</td><td>Saved</td></tr>
-              <tr><td class="mono">09:40</td><td>Local owner</td><td>Person invited</td><td>qa@localhost</td><td>Invited</td></tr>
-              <tr><td class="mono">Yesterday</td><td>Local owner</td><td>Settings saved</td><td>Script timeout</td><td>50 ms</td></tr>
-            </tbody>
-          </table>
-          <h2 style="margin-top:24px;">Selected event</h2>
-          <pre class="well">person: Local owner
-action: settings.saved
-field: script.timeoutMs
-before: 100
-after: 50</pre>
-        </div>
-        <p id="audit-empty" hidden>No audit events yet. Invites, saves to system settings, and key changes are recorded here.</p>
-      </section>
-      <section class="section" id="settings">
-        <h2>Settings</h2>
-        <p class="lead">Only an owner should change how the install listens, stores data, and limits scripts.</p>
-        <div class="field"><label for="listen">Listen address</label><input id="listen" value="127.0.0.1"><p class="help">127.0.0.1 keeps the install on this machine.</p></div>
-        <div class="field"><label for="port">Port</label><input id="port" value="4010" inputmode="numeric"><p class="help">The builder and the mock URLs share this port.</p><p class="error" id="port-error">Port must be a number from 1 to 65535.</p></div>
-        <div class="field"><label for="db">Database</label><input id="db" value="file:./mockrathon.sqlite"><p class="help">SQLite path, or a PostgreSQL URL. Switching asks you to confirm.</p></div>
-        <div class="field"><label for="retention">Log retention (days)</label><input id="retention" value="14"></div>
-        <div class="field"><label for="timeout">Script timeout (ms)</label><input id="timeout" value="50"></div>
-        <div class="field"><label for="memory">Script memory (MB)</label><input id="memory" value="16"></div>
-        <div class="field"><label for="upload">Max upload (MB)</label><input id="upload" value="20"></div>
-        <button type="button" class="primary" id="save-settings">Save settings</button>
-        <p class="help" id="saved-note" role="status"></p>
-        <div class="quiet">
-          <h2>Danger</h2>
-          <p>Erase inspector logs removes recorded calls. Endpoints stay. Reset install asks you to type the install name.</p>
-          <button type="button" class="ghost" id="erase-logs">Erase inspector logs</button>
-          <button type="button" class="ghost" id="reset-install">Reset install</button>
-        </div>
-      </section>
+      <div class="container">
+        <!-- OVERVIEW -->
+        <section class="section is-on" id="overview">
+          <h1>Overview</h1>
+          <p class="lead">All workspaces, last 24 hours.</p>
+
+          <div class="stats">
+            <article class="stat">
+              <div class="stat-label">Requests</div>
+              <div class="stat-val">1,284</div>
+              <div class="stat-sub">Across 3 workspaces</div>
+            </article>
+            <article class="stat">
+              <div class="stat-label">Unmatched</div>
+              <div class="stat-val">37 <span class="pill pill-warn">2.9%</span></div>
+              <div class="stat-sub">No matching route or off</div>
+            </article>
+            <article class="stat">
+              <div class="stat-label">Script stops</div>
+              <div class="stat-val">4</div>
+              <div class="stat-sub">Timeouts &amp; memory caps</div>
+            </article>
+            <article class="stat">
+              <div class="stat-label">Workspaces</div>
+              <div class="stat-val">3</div>
+              <div class="stat-sub">2 active · 1 disabled</div>
+            </article>
+          </div>
+
+          <div class="summary-strip">
+            <span>2xx <strong>1,221</strong></span>
+            <span>·</span>
+            <span>3xx <strong>0</strong></span>
+            <span>·</span>
+            <span>4xx <strong>59</strong></span>
+            <span>·</span>
+            <span>5xx <strong>4</strong></span>
+            <span>·</span>
+            <span>mean <strong>28 ms</strong></span>
+          </div>
+
+          <h2>Busiest routes</h2>
+          <div class="table-card">
+            <table>
+              <thead>
+                <tr><th>Method</th><th>Path</th><th>Workspace</th><th class="num">Count</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><span class="mbadge m-POST">POST</span></td><td class="mono">/v1/invoices/:invoiceId/pay</td><td>Northwind Billing</td><td class="mono num">640</td></tr>
+                <tr><td><span class="mbadge m-GET">GET</span></td><td class="mono">/v1/customers/:customerId</td><td>Northwind Billing</td><td class="mono num">410</td></tr>
+                <tr><td><span class="mbadge m-POST">POST</span></td><td class="mono">/oauth/token</td><td>Northwind Billing</td><td class="mono num">120</td></tr>
+                <tr><td><span class="mbadge m-GET">GET</span></td><td class="mono">/catalog</td><td>Partner sandbox</td><td class="mono num">77</td></tr>
+                <tr><td><span class="mbadge m-GET">GET</span></td><td class="mono">/health</td><td>Northwind Billing</td><td class="mono num">37</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- PEOPLE -->
+        <section class="section" id="people">
+          <div class="page-head">
+            <h1>People</h1>
+            <button type="button" class="btn btn-primary" id="invite">Add person</button>
+          </div>
+          <p class="lead" id="people-lead">Accounts sign in with a password. Workspace access is granted per project role.</p>
+
+          <div class="table-card">
+            <table>
+              <thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Status</th><th class="num">Actions</th></tr></thead>
+              <tbody id="people-rows">
+                <tr>
+                  <td><span class="person-cell"><span class="avatar" aria-hidden="true">LO</span>Local owner</span></td>
+                  <td class="mono">owner@localhost</td>
+                  <td>System admin · Owner</td>
+                  <td><span class="pill pill-ok"><span class="dot dot-ok" aria-hidden="true"></span>Active</span></td>
+                  <td class="num"><button type="button" class="btn btn-sm" disabled title="Install needs one owner">Disable</button></td>
+                </tr>
+                <tr class="extra">
+                  <td><span class="person-cell"><span class="avatar" aria-hidden="true">BA</span>Billing author</span></td>
+                  <td class="mono">author@localhost</td>
+                  <td>Member · Editor (Northwind Billing)</td>
+                  <td><span class="pill pill-ok"><span class="dot dot-ok" aria-hidden="true"></span>Active</span></td>
+                  <td class="num"><button type="button" class="btn btn-sm">Disable</button></td>
+                </tr>
+                <tr class="extra">
+                  <td><span class="person-cell"><span class="avatar" aria-hidden="true">QV</span>QA viewer</span></td>
+                  <td class="mono">qa@localhost</td>
+                  <td>Member · Viewer (Northwind Billing)</td>
+                  <td><span class="pill pill-warn"><span class="dot dot-warn" aria-hidden="true"></span>Invited</span></td>
+                  <td class="num"><button type="button" class="btn btn-sm">Disable</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="help" id="solo-help" hidden style="margin-top:10px;">You are the only person on this install.</p>
+
+          <div class="card" style="margin-top:20px;">
+            <h2>Workspace access</h2>
+            <p class="help" style="margin:-4px 0 14px;">Assign or update a person’s role on a workspace.</p>
+            <form class="inline-grid" id="grant-form">
+              <label>Person
+                <select><option>Billing author</option><option>QA viewer</option><option>Local owner</option></select>
+              </label>
+              <label>Workspace
+                <select><option>Northwind Billing</option><option>Partner sandbox</option></select>
+              </label>
+              <label>Role
+                <select><option>Viewer</option><option selected>Editor</option><option>Admin</option><option>Owner</option></select>
+              </label>
+              <button type="submit" class="btn btn-primary">Grant access</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ROLES -->
+        <section class="section" id="roles">
+          <h1>Roles</h1>
+          <p class="lead">These four project roles are fixed. System admin is a separate install-wide flag that can read every workspace, delete workspaces, and change people or installation settings.</p>
+          <div class="table-card">
+            <table>
+              <thead>
+                <tr><th>Permission</th><th>Viewer</th><th>Editor</th><th>Admin</th><th>Owner</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Read mocks, logs, and files</td><td><span class="check-mark">✓</span></td><td><span class="check-mark">✓</span></td><td><span class="check-mark">✓</span></td><td><span class="check-mark">✓</span></td></tr>
+                <tr><td>Create and edit mocks, folders, files, and auth profiles</td><td><span class="dash-mark">—</span></td><td><span class="check-mark">✓</span></td><td><span class="check-mark">✓</span></td><td><span class="check-mark">✓</span></td></tr>
+                <tr><td>Workspace settings, management keys, import and export</td><td><span class="dash-mark">—</span></td><td><span class="dash-mark">—</span></td><td><span class="check-mark">✓</span></td><td><span class="check-mark">✓</span></td></tr>
+                <tr><td>Manage workspace members, except the owner</td><td><span class="dash-mark">—</span></td><td><span class="dash-mark">—</span></td><td><span class="check-mark">✓</span></td><td><span class="check-mark">✓</span></td></tr>
+                <tr><td>Delete the workspace</td><td><span class="dash-mark">—</span></td><td><span class="dash-mark">—</span></td><td><span class="dash-mark">—</span></td><td><span class="check-mark">✓</span></td></tr>
+                <tr><td>Install people and system settings (System admin only)</td><td><span class="dash-mark">—</span></td><td><span class="dash-mark">—</span></td><td><span class="dash-mark">—</span></td><td><span class="dash-mark">—</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- WORKSPACES -->
+        <section class="section" id="workspaces">
+          <div class="page-head">
+            <h1>Workspaces</h1>
+            <button type="button" class="btn btn-primary">New workspace</button>
+          </div>
+          <p class="lead">Each workspace serves routes under its own base URL prefix.</p>
+          <div class="table-card">
+            <table>
+              <thead><tr><th>Name</th><th>Base URL</th><th>Your role</th><th>Status</th><th class="num">Actions</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><a href="builder.html" style="font-weight:600;">Northwind Billing</a></td>
+                  <td class="mono">http://127.0.0.1:4010/p/northwind-billing</td>
+                  <td><span class="pill pill-accent">Owner</span></td>
+                  <td><span class="pill pill-ok"><span class="dot dot-ok" aria-hidden="true"></span>Active</span></td>
+                  <td class="num">
+                    <button type="button" class="btn btn-sm">Export</button>
+                    <button type="button" class="btn btn-danger-text btn-sm">Delete</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td><a href="builder.html" style="font-weight:600;">Partner sandbox</a></td>
+                  <td class="mono">http://127.0.0.1:4010/p/partner-sandbox</td>
+                  <td><span class="pill pill-accent">Owner</span></td>
+                  <td><span class="pill pill-ok"><span class="dot dot-ok" aria-hidden="true"></span>Active</span></td>
+                  <td class="num">
+                    <button type="button" class="btn btn-sm">Export</button>
+                    <button type="button" class="btn btn-danger-text btn-sm">Delete</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td><a href="builder.html" style="font-weight:600;">Empty demo</a></td>
+                  <td class="mono">http://127.0.0.1:4010/p/empty-demo</td>
+                  <td><span class="pill pill-off">System admin</span></td>
+                  <td><span class="pill pill-off">Disabled</span></td>
+                  <td class="num">
+                    <button type="button" class="btn btn-sm">Export</button>
+                    <button type="button" class="btn btn-danger-text btn-sm">Delete</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- MANAGEMENT KEYS -->
+        <section class="section" id="keys">
+          <h1>Management keys</h1>
+          <p class="lead">Keys for scripts and CI calling Mockrathon’s management API.</p>
+          <div class="callout">
+            Management keys grant access to this install — not to a mocked API. Mock credentials live inside Builder → Auth profiles.
+          </div>
+
+          <div class="field" style="max-width:280px;">
+            <label for="key-ws">Workspace</label>
+            <select id="key-ws"><option>Northwind Billing</option><option>Partner sandbox</option></select>
+          </div>
+
+          <div class="table-card">
+            <table>
+              <thead><tr><th>Name</th><th>Prefix</th><th>Scope</th><th>Status</th><th class="num">Actions</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>CI sync</strong></td>
+                  <td class="mono">mr_live_••••4f2a</td>
+                  <td>This workspace</td>
+                  <td><span class="pill pill-ok"><span class="dot dot-ok" aria-hidden="true"></span>Active</span></td>
+                  <td class="num"><button type="button" class="btn btn-danger-text btn-sm">Revoke</button></td>
+                </tr>
+                <tr>
+                  <td><strong>Nightly seed</strong></td>
+                  <td class="mono">mr_live_••••9c01</td>
+                  <td>All your workspaces</td>
+                  <td><span class="pill pill-off">Revoked</span></td>
+                  <td class="num"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card" style="margin-top:20px;max-width:560px;">
+            <h2>New management key</h2>
+            <form id="key-create-form">
+              <div class="field"><label for="new-key-name">Name</label><input id="new-key-name" placeholder="Local MCP agent" value="Local MCP agent"></div>
+              <div class="field">
+                <label for="new-key-scope">Scope</label>
+                <select id="new-key-scope"><option>This workspace</option><option>Every workspace you belong to</option></select>
+              </div>
+              <button type="submit" class="btn btn-primary" id="new-key">Create key</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- AUDIT LOG -->
+        <section class="section" id="audit">
+          <h1>Audit log</h1>
+          <p class="lead">Changes to this install. Caller traffic stays in the workspace inspector.</p>
+
+          <div class="filter-bar">
+            <label>Workspace
+              <select aria-label="Filter by workspace"><option>All</option><option>Northwind Billing</option><option>Partner sandbox</option></select>
+            </label>
+            <label>Person
+              <select aria-label="Filter by person"><option>Anyone</option><option>Local owner</option><option>Billing author</option></select>
+            </label>
+            <label>Action
+              <input aria-label="Filter by action" placeholder="mock.update">
+            </label>
+            <label>From
+              <input type="date" aria-label="From" value="2026-11-01">
+            </label>
+            <label>To
+              <input type="date" aria-label="To" value="2026-12-05">
+            </label>
+          </div>
+
+          <div id="audit-table">
+            <div class="table-card">
+              <table>
+                <thead><tr><th>Time</th><th>Person</th><th>Action</th><th>Target</th><th>Result</th><th class="num"></th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td class="mono" style="color:var(--muted);">10:02:14</td>
+                    <td>Local owner</td>
+                    <td><span class="pill pill-accent mono">mock.update</span></td>
+                    <td class="mono">POST /v1/invoices/:invoiceId/pay</td>
+                    <td><span class="pill pill-ok">Recorded</span></td>
+                    <td class="num"><button type="button" class="btn btn-sm audit-toggle" data-ev="0">Details</button></td>
+                  </tr>
+                  <tr>
+                    <td class="mono" style="color:var(--muted);">09:40:03</td>
+                    <td>Local owner</td>
+                    <td><span class="pill pill-accent mono">user.create</span></td>
+                    <td class="mono">qa@localhost</td>
+                    <td><span class="pill pill-ok">Recorded</span></td>
+                    <td class="num"><button type="button" class="btn btn-sm audit-toggle" data-ev="1">Details</button></td>
+                  </tr>
+                  <tr>
+                    <td class="mono" style="color:var(--muted);">Yesterday</td>
+                    <td>Local owner</td>
+                    <td><span class="pill pill-accent mono">settings.update</span></td>
+                    <td>Script timeout default</td>
+                    <td><span class="pill pill-ok">Recorded</span></td>
+                    <td class="num"><button type="button" class="btn btn-sm audit-toggle" data-ev="2">Hide</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card" id="audit-detail-card" style="margin-top:16px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <h2 style="margin:0;">Event details</h2>
+                <span class="help mono" id="audit-detail-meta">settings.update · Local owner</span>
+              </div>
+              <pre class="well" id="audit-well">{
+  <span class="k">"action"</span>: <span class="s">"settings.update"</span>,
+  <span class="k">"actor"</span>: <span class="s">"Local owner"</span>,
+  <span class="k">"field"</span>: <span class="s">"script_timeout_ms_default"</span>,
+  <span class="k">"before"</span>: <span class="n">100</span>,
+  <span class="k">"after"</span>: <span class="n">250</span>
+}</pre>
+            </div>
+          </div>
+
+          <div class="card" id="audit-empty" hidden style="padding:40px 24px;">
+            <h2>No audit events yet.</h2>
+            <p class="help" style="margin:0;">Invites, saves to system settings, and management key changes are recorded here.</p>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section class="section" id="settings">
+          <h1>Settings</h1>
+          <p class="lead">Listen address, port, and database come from the process environment. Limits below are stored for this install.</p>
+
+          <div class="card" style="max-width:600px;">
+            <div class="settings-grid">
+              <div class="field">
+                <label for="listen">Listen address</label>
+                <input id="listen" class="mono" value="127.0.0.1">
+                <p class="help">127.0.0.1 keeps the install local.</p>
+              </div>
+              <div class="field">
+                <label for="port">Port</label>
+                <input id="port" class="mono" value="4010" inputmode="numeric">
+                <p class="help">Builder and mock URLs share this port.</p>
+                <p class="error error-port" id="port-error">Port must be a number from 1 to 65535.</p>
+              </div>
+            </div>
+            <div class="field" style="max-width:560px;">
+              <label for="db">Database</label>
+              <input id="db" class="mono" value="file:./mockrathon.sqlite">
+              <p class="help">SQLite file path or PostgreSQL URL.</p>
+            </div>
+            <div class="settings-grid">
+              <div class="field"><label for="retention">Log retention (days)</label><input id="retention" class="mono" value="14"></div>
+              <div class="field"><label for="upload">Max upload (MB)</label><input id="upload" class="mono" value="25"><p class="help">Hard ceiling is 25 MB.</p></div>
+              <div class="field"><label for="timeout">Script timeout default (ms)</label><input id="timeout" class="mono" value="250"></div>
+              <div class="field"><label for="timeout-max">Script timeout max (ms)</label><input id="timeout-max" class="mono" value="2000"></div>
+              <div class="field"><label for="memory">Script memory default (MB)</label><input id="memory" class="mono" value="16"></div>
+              <div class="field"><label for="memory-max">Script memory max (MB)</label><input id="memory-max" class="mono" value="64"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+              <button type="button" class="btn btn-primary" id="save-settings">Save settings</button>
+              <span class="help" id="saved-note" role="status" style="margin:0;"></span>
+            </div>
+          </div>
+
+          <div class="danger-card">
+            <h2>Danger</h2>
+            <div class="danger-row">
+              <div>
+                <strong>Erase inspector logs</strong>
+                <p class="help">Removes recorded caller traffic across all workspaces. Endpoints stay.</p>
+              </div>
+              <button type="button" class="btn btn-danger" id="erase-logs">Erase logs</button>
+            </div>
+            <div class="danger-row">
+              <div>
+                <strong>Reset install</strong>
+                <p class="help">Removes workspaces, people, and logs. Requires typing the install name.</p>
+              </div>
+              <button type="button" class="btn btn-danger" id="reset-install">Reset install</button>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 </div>
+
+<!-- DIALOGS -->
 <dialog id="invite-dialog">
   <form method="dialog" id="invite-form">
-    <h2>Invite person</h2>
-    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="off"><p class="error" id="email-error">Enter an email address.</p></div>
-    <div class="field"><label for="role">Role</label><select id="role"><option>Author</option><option>Viewer</option><option>Maintainer</option><option>Owner</option></select></div>
-    <div class="checks">
-      <label><input type="checkbox" checked> Northwind Billing</label>
-      <label><input type="checkbox"> Partner sandbox</label>
-    </div>
+    <h2>Add person</h2>
+    <p class="dialog-desc">Share the initial password out of band. This install does not send email.</p>
+    <div class="field"><label for="person-name">Name</label><input id="person-name" placeholder="Alex Rivera"></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="off" placeholder="alex@localhost"><p class="error" id="email-error">Enter an email address.</p></div>
+    <div class="field"><label for="person-pass">Password</label><input id="person-pass" type="password"><p class="help">At least 12 characters.</p></div>
+    <label style="display:inline-flex;align-items:center;gap:8px;font-weight:500;margin-top:4px;"><input type="checkbox"> System admin</label>
     <div class="actions">
-      <button type="button" class="ghost" id="invite-cancel">Cancel</button>
-      <button type="submit" class="primary">Send invite</button>
+      <button type="button" class="btn" id="invite-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary">Add person</button>
     </div>
   </form>
 </dialog>
+
 <dialog id="erase-dialog">
   <h2>Erase inspector logs?</h2>
-  <p>Recorded calls will be removed. Endpoints stay.</p>
+  <p class="dialog-desc">Recorded calls will be removed across all workspaces. Endpoints stay untouched.</p>
   <div class="actions">
-    <button type="button" class="ghost" id="erase-cancel">Cancel</button>
-    <button type="button" class="ghost" id="erase-confirm">Erase logs</button>
+    <button type="button" class="btn" id="erase-cancel">Cancel</button>
+    <button type="button" class="btn btn-danger" id="erase-confirm">Erase logs</button>
   </div>
 </dialog>
+
 <dialog id="reset-dialog">
   <form method="dialog" id="reset-form">
     <h2>Reset install</h2>
-    <p>Type the install name to remove workspaces, people, and logs.</p>
-    <div class="field"><label for="reset-name">Install name</label><input id="reset-name" value=""><p class="error" id="reset-error" hidden>Type Mockrathon to continue.</p></div>
+    <p class="dialog-desc">Type <strong>Mockrathon</strong> to remove workspaces, people, and logs.</p>
+    <div class="field"><label for="reset-name">Install name</label><input id="reset-name" value=""><p class="error" id="reset-error">Type Mockrathon to continue.</p></div>
     <div class="actions">
-      <button type="button" class="ghost" id="reset-cancel">Cancel</button>
-      <button type="submit" class="ghost">Reset install</button>
+      <button type="button" class="btn" id="reset-cancel">Cancel</button>
+      <button type="submit" class="btn btn-danger">Reset install</button>
     </div>
   </form>
 </dialog>
+
 <dialog id="key-dialog">
   <h2>Copy this key now</h2>
-  <p>Mockrathon will not show it again. This key calls the management API, not a mocked route.</p>
-  <p class="mono" id="secret">mr_live_7h3k_sample_only</p>
+  <p class="dialog-desc">Mockrathon will not show this secret again. It authenticates against the management API, not a mocked route.</p>
+  <div class="secret-box" id="secret">mr_live_7h3k_sample_only_9f8a21</div>
   <div class="actions">
-    <button type="button" class="ghost" id="key-copy">Copy</button>
-    <button type="button" class="primary" id="key-done" disabled>Done</button>
+    <button type="button" class="btn btn-primary" id="key-copy">Copy</button>
+    <button type="button" class="btn" id="key-done" disabled>Done</button>
   </div>
 </dialog>
+
 <script>
 (function () {
+  var auditEvents = [
+    {
+      meta: "mock.update · Local owner",
+      json: '{\n  <span class="k">"action"</span>: <span class="s">"mock.update"</span>,\n  <span class="k">"method"</span>: <span class="s">"POST"</span>,\n  <span class="k">"path_template"</span>: <span class="s">"/v1/invoices/:invoiceId/pay"</span>,\n  <span class="k">"case"</span>: <span class="s">"Card approved"</span>\n}'
+    },
+    {
+      meta: "user.create · Local owner",
+      json: '{\n  <span class="k">"action"</span>: <span class="s">"user.create"</span>,\n  <span class="k">"email"</span>: <span class="s">"qa@localhost"</span>,\n  <span class="k">"is_system_admin"</span>: <span class="n">false</span>\n}'
+    },
+    {
+      meta: "settings.update · Local owner",
+      json: '{\n  <span class="k">"action"</span>: <span class="s">"settings.update"</span>,\n  <span class="k">"field"</span>: <span class="s">"script_timeout_ms_default"</span>,\n  <span class="k">"before"</span>: <span class="n">100</span>,\n  <span class="k">"after"</span>: <span class="n">250</span>\n}'
+    }
+  ];
+
   function show(section) {
-    document.querySelectorAll("nav button").forEach(function (btn) {
+    document.querySelectorAll("nav.rail button").forEach(function (btn) {
       var on = btn.getAttribute("data-section") === section;
       if (on) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current");
     });
@@ -275,9 +857,13 @@ after: 50</pre>
       node.classList.toggle("is-on", node.id === section);
     });
   }
-  document.querySelectorAll("nav button").forEach(function (btn) {
+
+  document.querySelectorAll("nav.rail button").forEach(function (btn) {
     btn.addEventListener("click", function () { show(btn.getAttribute("data-section")); });
   });
+
+  if (location.hash === "#settings") show("settings");
+
   function setState(state) {
     document.getElementById("app").setAttribute("data-state", state);
     document.querySelectorAll(".preview button").forEach(function (btn) {
@@ -295,110 +881,94 @@ after: 50</pre>
     if (state === "solo") show("people");
     if (state === "ready") show("overview");
   }
+
   document.querySelectorAll(".preview button").forEach(function (btn) {
     btn.addEventListener("click", function () { setState(btn.getAttribute("data-state")); });
   });
+
+  document.querySelectorAll(".audit-toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var idx = parseInt(btn.getAttribute("data-ev"), 10);
+      var card = document.getElementById("audit-detail-card");
+      if (btn.textContent === "Hide") {
+        btn.textContent = "Details";
+        card.hidden = true;
+        return;
+      }
+      document.querySelectorAll(".audit-toggle").forEach(function (other) { other.textContent = "Details"; });
+      btn.textContent = "Hide";
+      card.hidden = false;
+      document.getElementById("audit-detail-meta").textContent = auditEvents[idx].meta;
+      document.getElementById("audit-well").innerHTML = auditEvents[idx].json;
+    });
+  });
+
   document.getElementById("invite").addEventListener("click", function () {
+    document.getElementById("email-error").style.display = "none";
     document.getElementById("invite-dialog").showModal();
   });
-  document.getElementById("invite-cancel").addEventListener("click", function () {
-    document.getElementById("invite-dialog").close();
-  });
-  document.getElementById("invite-form").addEventListener("submit", function (event) {
+  document.getElementById("invite-cancel").addEventListener("click", function () { document.getElementById("invite-dialog").close(); });
+  document.getElementById("invite-form").addEventListener("submit", function (ev) {
     var email = document.getElementById("email").value.trim().toLowerCase();
-    var error = document.getElementById("email-error");
+    var err = document.getElementById("email-error");
     var known = ["owner@localhost", "author@localhost", "qa@localhost"];
     if (!email || email.indexOf("@") === -1) {
-      event.preventDefault();
-      error.textContent = "Enter an email address.";
-      error.style.display = "block";
-      return;
+      ev.preventDefault(); err.textContent = "Enter an email address."; err.style.display = "block"; return;
     }
     if (known.indexOf(email) !== -1) {
-      event.preventDefault();
-      error.textContent = "That email is already on this install.";
-      error.style.display = "block";
-      return;
+      ev.preventDefault(); err.textContent = "That email is already on this install."; err.style.display = "block"; return;
     }
-    error.style.display = "none";
+    err.style.display = "none";
   });
-  document.getElementById("new-key").addEventListener("click", function () {
+
+  document.getElementById("grant-form").addEventListener("submit", function (ev) { ev.preventDefault(); });
+
+  document.getElementById("key-create-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
     document.getElementById("key-done").disabled = true;
+    document.getElementById("key-copy").textContent = "Copy";
     document.getElementById("key-dialog").showModal();
   });
   document.getElementById("key-copy").addEventListener("click", function () {
     var secret = document.getElementById("secret").textContent;
     if (navigator.clipboard) navigator.clipboard.writeText(secret);
+    this.textContent = "Copied";
     document.getElementById("key-done").disabled = false;
   });
-  document.getElementById("key-done").addEventListener("click", function () {
-    document.getElementById("key-dialog").close();
-  });
+  document.getElementById("key-done").addEventListener("click", function () { document.getElementById("key-dialog").close(); });
+
   document.getElementById("save-settings").addEventListener("click", function () {
-    var port = document.getElementById("port").value.trim();
-    var bad = !/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535;
-    document.getElementById("app").setAttribute("data-state", bad ? "settings-error" : "ready");
-    document.getElementById("saved-note").textContent = bad ? "" : "Settings saved.";
-    document.getElementById("save-settings").textContent = bad ? "Save settings" : "Saved";
+    var port = Number(document.getElementById("port").value);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      setState("settings-error");
+      return;
+    }
+    document.getElementById("app").setAttribute("data-state", "ready");
+    this.textContent = "Saved";
+    document.getElementById("saved-note").textContent = "Settings saved.";
+    var btn = this;
+    setTimeout(function () { btn.textContent = "Save settings"; }, 2000);
   });
-  var perms = ["See workspace and endpoints", "Edit endpoints, files, auth profiles", "Inspector", "Import and export", "Workspace settings", "People and roles", "Workspaces, management keys, system settings", "Audit log"];
-  var roles = {
-    owner: [1, 1, 1, 1, 1, 1, 1, 1],
-    maintainer: [1, 1, 1, 1, 1, 0, 0, 1],
-    author: [1, 1, 1, 1, 0, 0, 0, 0],
-    viewer: [1, 0, 1, 0, 0, 0, 0, 0]
-  };
-  function paintRole(name) {
-    var list = document.getElementById("perm-list");
-    list.innerHTML = "";
-    roles[name].forEach(function (on, index) {
-      var label = document.createElement("label");
-      var box = document.createElement("input");
-      box.type = "checkbox";
-      box.checked = !!on;
-      box.disabled = true;
-      label.appendChild(box);
-      label.appendChild(document.createTextNode(" " + perms[index]));
-      list.appendChild(label);
-    });
-    document.querySelectorAll("[data-role]").forEach(function (btn) {
-      if (btn.getAttribute("data-role") === name) btn.setAttribute("aria-current", "true");
-      else btn.removeAttribute("aria-current");
-    });
-  }
-  document.querySelectorAll("[data-role]").forEach(function (btn) {
-    btn.addEventListener("click", function () { paintRole(btn.getAttribute("data-role")); });
-  });
-  paintRole("author");
-  document.getElementById("new-role").addEventListener("click", function () {
-    paintRole("author");
-    document.getElementById("saved-note").textContent = "";
-  });
+
   document.getElementById("erase-logs").addEventListener("click", function () {
     document.getElementById("erase-dialog").showModal();
     document.getElementById("erase-cancel").focus();
   });
   document.getElementById("erase-cancel").addEventListener("click", function () { document.getElementById("erase-dialog").close(); });
   document.getElementById("erase-confirm").addEventListener("click", function () { document.getElementById("erase-dialog").close(); });
+
   document.getElementById("reset-install").addEventListener("click", function () {
+    document.getElementById("reset-error").style.display = "none";
+    document.getElementById("reset-name").value = "";
     document.getElementById("reset-dialog").showModal();
   });
   document.getElementById("reset-cancel").addEventListener("click", function () { document.getElementById("reset-dialog").close(); });
-  document.getElementById("reset-form").addEventListener("submit", function (event) {
+  document.getElementById("reset-form").addEventListener("submit", function (ev) {
     if (document.getElementById("reset-name").value.trim() !== "Mockrathon") {
-      event.preventDefault();
-      document.getElementById("reset-error").hidden = false;
+      ev.preventDefault();
       document.getElementById("reset-error").style.display = "block";
     }
   });
-  document.querySelectorAll(".export-ws").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      document.getElementById("saved-note").textContent = "";
-      btn.textContent = "Downloading…";
-      window.setTimeout(function () { btn.textContent = "Export"; }, 600);
-    });
-  });
-  if (location.hash === "#settings") show("settings");
 })();
 </script>
 </body>
