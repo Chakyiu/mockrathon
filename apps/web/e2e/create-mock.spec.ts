@@ -187,4 +187,27 @@ test.describe.serial("builder", () => {
       await expect(list).not.toHaveClass(/open/);
     }
   });
+
+  test("test tab uses the control server when the browser cannot reach ingress", async ({ page, request }) => {
+    await openBuilder(page);
+    await page.getByRole("button", { name: "New endpoint" }).click();
+    await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/health");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    const base = (await page.getByTestId("base-url").innerText()).trim();
+    const response = await request.get(`${base}/health?status=paid`);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+
+    await page.route(`${base}/**`, (route) => route.abort());
+    await page.getByRole("tab", { name: "Test" }).click();
+    await page.getByLabel("Query").fill("status=paid");
+    await page.getByRole("button", { name: "Send" }).click();
+    const result = page.getByTestId("try-result");
+    await expect(result).toContainText("200");
+    await expect(result).toContainText("Otherwise");
+    await expect(result).toContainText('"ok": true');
+  });
 });
