@@ -1,6 +1,7 @@
 import { getProject, type AppDatabase } from "@mockrathon/db";
 import { parseUuid, sampleRequestSchema } from "@mockrathon/shared";
 import type { FastifyInstance } from "fastify";
+import { INTERNAL_SAMPLE_HEADER, internalSampleToken } from "../internal-sample.js";
 import { invalid, missing, readJson } from "./resources.js";
 
 const SKIPPED_HEADERS = new Set(["connection", "content-length", "host", "transfer-encoding"]);
@@ -33,6 +34,7 @@ export function registerTestRequestRoutes(
           headers.set(row.name, row.value);
         }
       }
+      headers.set(INTERNAL_SAMPLE_HEADER, internalSampleToken());
       const started = performance.now();
       try {
         const response = await fetch(target, {

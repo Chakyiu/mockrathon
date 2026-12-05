@@ -7,6 +7,7 @@ import test from "node:test";
 import { openDatabase } from "@mockrathon/db";
 import { createControl } from "./control/health.js";
 import { createIngress } from "./ingress/app.js";
+import { INTERNAL_SAMPLE_HEADER } from "./internal-sample.js";
 import { runSignedIn } from "./test-auth.js";
 
 test("folders group a mock and deletion clears folder_id", async () => {
@@ -121,6 +122,58 @@ test("sample run uses the control server to reach a script mock", async () => {
     assert.equal(sample.json.matched, true);
     assert.equal(sample.json.mock_id, created.json.id);
     assert.deepEqual(JSON.parse(String(sample.json.body_text)), { ok: true });
+  });
+});
+
+test("sample run is not rejected by configured auth", async () => {
+  await withServers(async ({ control, ingress }) => {
+    const project = await api(`${control}/api/projects`, "POST", {
+      name: "Cases",
+      slug: "cases",
+    });
+    assert.equal(project.status, 201);
+    const projectId = project.json.id as string;
+    const profile = await api(`${control}/api/projects/${projectId}/auth-profiles`, "POST", {
+      name: "Bearer",
+      kind: "bearer",
+      config: { tokens: ["caller-token"] },
+    });
+    assert.equal(profile.status, 201);
+    const created = await api(`${control}/api/projects/${projectId}/mocks`, "POST", {
+      name: "Otherwise",
+      method: "POST",
+      path_template: "/api/v1/cases",
+      response_mode: "script",
+      script_source: "function handle(request) { return { status: 200, body: { ok: true } }; }",
+    });
+    assert.equal(created.status, 201);
+
+    const locked = await fetch(`${ingress}/p/cases/api/v1/cases`, { method: "POST" });
+    assert.equal(locked.status, 401);
+    const forged = await fetch(`${ingress}/p/cases/api/v1/cases`, {
+      method: "POST",
+      headers: { [INTERNAL_SAMPLE_HEADER]: "forged" },
+    });
+    assert.equal(forged.status, 401);
+
+    const sample = await api(`${control}/api/projects/${projectId}/test-request`, "POST", {
+      method: "POST",
+      path: "/api/v1/cases",
+      query: "status=paid",
+      headers: [],
+      body: "",
+    });
+    assert.equal(sample.status, 200);
+    assert.equal(sample.json.status, 200);
+    assert.equal(sample.json.matched, true);
+    assert.equal(sample.json.mock_id, created.json.id);
+    assert.deepEqual(JSON.parse(String(sample.json.body_text)), { ok: true });
+
+    const logs = await api(`${control}/api/projects/${projectId}/request-logs`, "GET");
+    assert.equal(logs.status, 200);
+    const items = logs.json.items as { response_status: number }[];
+    assert.equal(items.length, 2);
+    assert.equal(items.every((item) => item.response_status === 401), true);
   });
 });
 
