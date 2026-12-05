@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import type { Me, Project } from "../api";
+import { api, type Me, type Project } from "../api";
 import { roleLabel } from "../admin/portal";
 import { useLeave } from "../leave";
 
@@ -11,6 +11,23 @@ const NAV = [
   ["transfer", "Import / export"],
   ["settings", "Workspace"],
 ] as const;
+
+const NAV_ICONS: Record<(typeof NAV)[number][0], string> = {
+  endpoints: "M4 6h16M4 12h16M4 18h10",
+  inspector: "M3 12h4l3-8 4 16 3-8h4",
+  auth: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z",
+  files: "M7 3h7l4 4v14H7zM14 3v4h4",
+  transfer: "M7 8h10m0 0-3-3m3 3-3 3M17 16H7m0 0 3-3m-3 3 3 3",
+  settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8 4-.9-2.1 1.4-2-1.8-1.8-2 1.4L14.6 6h-5.2l-.9 2.1-2-1.4-1.8 1.8 1.4 2L6 12l2.1.9-1.4 2 1.8 1.8 2-1.4.9 2.1h5.2l.9-2.1 2 1.4 1.8-1.8-1.4-2L22 12Z",
+};
+
+function NavIcon({ id }: { id: (typeof NAV)[number][0] }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={NAV_ICONS[id]} />
+    </svg>
+  );
+}
 
 export function Shell({
   project,
@@ -40,8 +57,24 @@ export function Shell({
   const leave = useLeave();
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [liveCount, setLiveCount] = useState<number | null>(null);
   const copyTimer = useRef<number | null>(null);
   const base = `${origin}/p/${project.slug}`;
+  useEffect(() => {
+    let cancel = false;
+    setLiveCount(null);
+    api.requestLogs(project.id).then(
+      (page) => {
+        if (!cancel) {
+          setLiveCount(page.items.length);
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      cancel = true;
+    };
+  }, [project.id]);
   useEffect(() => {
     setCopied(false);
     return () => {
@@ -71,6 +104,12 @@ export function Shell({
     event.currentTarget.querySelector("summary")?.focus();
   }
   const role = me.memberships.find((item) => item.project_id === project.id)?.role;
+  const initials = me.display_name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("") || "M";
   const canAdmin = me.is_system_admin || me.memberships.some((item) => item.role === "owner" || item.role === "admin");
   const adminHref = me.is_system_admin ? "/admin/people" : "/admin/workspaces";
   const open = (href: string) => leave(() => go(href));
@@ -85,6 +124,12 @@ export function Shell({
             open(`/w/${project.id}/endpoints`);
           }}
         >
+          <span className="mark-emblem" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
+              <path d="M4 5.5 9.5 10 4 14.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M10 14.5h6" stroke="#2558D9" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </span>
           Mockrathon
         </a>
         <div className="workspace">
@@ -129,10 +174,13 @@ export function Shell({
           }}
         >
           <i aria-hidden="true" />
-          Live
+          {liveCount === null ? "Live" : `Live · ${liveCount}`}
         </a>
         <details className="account" onKeyDown={closeAccount}>
-          <summary>{me.display_name}</summary>
+          <summary>
+            <span className="avatar" aria-hidden="true">{initials}</span>
+            {me.display_name}
+          </summary>
           <div className="account-panel">
             <p>{role ? roleLabel(role) : me.is_system_admin ? "System admin" : "Signed in"}</p>
             {canAdmin && (
@@ -168,6 +216,7 @@ export function Shell({
                 open(`/w/${project.id}/${id}`);
               }}
             >
+              <NavIcon id={id} />
               {label}
             </a>
           ))}

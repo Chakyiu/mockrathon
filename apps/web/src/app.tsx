@@ -4,7 +4,7 @@ import { AdminPortal } from "./admin/portal";
 import { AuthPage } from "./builder/auth-page";
 import { EndpointsPage } from "./builder/endpoints";
 import { FilesPage } from "./builder/files";
-import { LaterPage } from "./builder/later";
+import { InspectorPage } from "./builder/inspector";
 import { SettingsPage } from "./builder/settings";
 import { TransferPage } from "./builder/transfer";
 import { Shell } from "./builder/shell";
@@ -21,6 +21,8 @@ type Route =
       endpointId?: string;
       tab: Tab;
       caseKey?: string;
+      seedMethod?: string;
+      seedPath?: string;
     };
 
 export function App() {
@@ -233,10 +235,7 @@ export function App() {
         ) : route.section === "settings" ? (
           <SettingsPage project={project} readOnly={readOnly} onUpdated={store} />
         ) : route.section === "inspector" ? (
-          <LaterPage
-            title="Inspector"
-            body={`The request log is not available yet. Calls to ${origin}/p/${project.slug} are still served.`}
-          />
+          <InspectorPage project={project} origin={origin} go={go} />
         ) : route.section === "transfer" ? (
           <TransferPage
             project={project}
@@ -252,6 +251,8 @@ export function App() {
             endpointId={route.endpointId}
             tab={route.tab}
             caseKey={route.caseKey}
+            seedMethod={route.seedMethod}
+            seedPath={route.seedPath}
             readOnly={readOnly}
             go={go}
             registerLeave={registerLeave}
@@ -495,6 +496,8 @@ function parseRoute(href: string): Route {
     endpointId: parts[3],
     tab,
     caseKey: url.searchParams.get("case") ?? undefined,
+    seedMethod: url.searchParams.get("method") ?? undefined,
+    seedPath: url.searchParams.get("path") ?? undefined,
   };
 }
 

@@ -53,12 +53,12 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource/ibm-plex-mono':
-        specifier: ^5.2.5
-        version: 5.3.0
-      '@fontsource/schibsted-grotesk':
-        specifier: ^5.2.5
-        version: 5.3.0
+      '@fontsource/jetbrains-mono':
+        specifier: 5.2.5
+        version: 5.2.5
+      '@fontsource/plus-jakarta-sans':
+        specifier: 5.2.5
+        version: 5.2.5
       '@mockrathon/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -399,11 +399,11 @@ packages:
   '@fastify/websocket@11.3.7':
     resolution: {integrity: sha512-fkkS87CkAOY/MzvJrB94S729RxvIbLHXv2LNGkPifli4/q4IdeicpcFoxgJ3oVmIRVNSi4W6FZai5AmRhzhhTw==}
 
-  '@fontsource/ibm-plex-mono@5.3.0':
-    resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
+  '@fontsource/jetbrains-mono@5.2.5':
+    resolution: {integrity: sha512-TPZ9b/uq38RMdrlZZkl0RwN8Ju9JxuqMETrw76pUQFbGtE1QbwQaNsLlnUrACNNBNbd0NZRXiJJSkC8ajPgbew==}
 
-  '@fontsource/schibsted-grotesk@5.3.0':
-    resolution: {integrity: sha512-9k+Fd2eg7umKxI2JV2HtDcOkXEM0iJx0u4Iu1b+QHikVU8Sl/MtozJ/mtZfsltR6xnVGSQjpcxXQeJPW0KGpIA==}
+  '@fontsource/plus-jakarta-sans@5.2.5':
+    resolution: {integrity: sha512-2QBEymhsrpomwXrDygLwolOPOjRGDLDT+Pezo+SsnapcQ1z0n4qXzhC+EVmTZ0yxrQvqdc0kcb9EUd0eWmj9Jw==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -1738,9 +1738,9 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@fontsource/ibm-plex-mono@5.3.0': {}
+  '@fontsource/jetbrains-mono@5.2.5': {}
 
-  '@fontsource/schibsted-grotesk@5.3.0': {}
+  '@fontsource/plus-jakarta-sans@5.2.5': {}
 
   '@hono/node-server@2.1.11(hono@4.13.23)':
     dependencies:

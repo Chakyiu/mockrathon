@@ -15,18 +15,25 @@ function prepare(instance: Monaco): void {
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "string", foreground: "E2B57A" },
-      { token: "string.key.json", foreground: "E8E2D6" },
-      { token: "comment", foreground: "B5AA9A" },
-      { token: "tag", foreground: "E8E2D6" },
+      { token: "string", foreground: "7DD3A8" },
+      { token: "string.key.json", foreground: "93B4FF" },
+      { token: "number", foreground: "F5B971" },
+      { token: "keyword", foreground: "C4A5FF" },
+      { token: "comment", foreground: "8B97AE" },
+      { token: "tag", foreground: "93B4FF" },
+      { token: "attribute.name", foreground: "93B4FF" },
     ],
     colors: {
-      "editor.background": "#1C1916",
-      "editor.foreground": "#E8E2D6",
-      "editorLineNumber.foreground": "#B5AA9A",
-      "editorLineNumber.activeForeground": "#E8E2D6",
-      "editor.selectionBackground": "#3A332C",
-      "editorCursor.foreground": "#E2B57A",
+      "editor.background": "#0F131C",
+      "editor.foreground": "#E5EAF4",
+      "editorLineNumber.foreground": "#566277",
+      "editorLineNumber.activeForeground": "#E5EAF4",
+      "editor.selectionBackground": "#263148",
+      "editorCursor.foreground": "#93B4FF",
+      "editor.lineHighlightBackground": "#151B27",
+      "editorIndentGuide.background1": "#232A3B",
+      "editorWidget.background": "#161B27",
+      "editorWidget.border": "#232A3B",
     },
   });
   instance.languages.register({ id: "xml" });
@@ -87,7 +94,7 @@ export function WellEditor({
           }}
           onChange={(next) => onChange(next ?? "")}
           options={{
-            fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
+            fontFamily: '"JetBrains Mono", "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace',
             fontSize: 13,
             lineHeight: 20,
             minimap: { enabled: false },

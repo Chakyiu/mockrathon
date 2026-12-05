@@ -92,7 +92,9 @@ export function OverviewPage({ me }: { me: Me }) {
           <tbody>
             {figures.busiest.map((route) => (
               <tr key={`${route.project_id}-${route.method}-${route.path}`}>
-                <td>{route.method}</td>
+                <td>
+                  <span className={`method-badge method-${route.method.toLowerCase()}`}>{route.method}</span>
+                </td>
                 <td className="mono">{route.path}</td>
                 <td>{route.project_name}</td>
                 <td>{route.count.toLocaleString()}</td>
