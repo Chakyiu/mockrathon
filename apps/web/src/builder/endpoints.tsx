@@ -23,7 +23,6 @@ import {
   kindLabel,
   newKey,
   pathParams,
-  tryUrl,
   xmlIssue,
   DEFAULT_MAX_ASSET_BYTES,
   type AssetRef,
@@ -63,7 +62,6 @@ function prettyBody(text: string, contentType: string | null): string {
 
 export function EndpointsPage({
   project,
-  origin,
   endpointId,
   tab,
   caseKey,
@@ -74,7 +72,6 @@ export function EndpointsPage({
   registerLeave,
 }: {
   project: Project;
-  origin: string;
   endpointId: string | undefined;
   tab: Tab;
   caseKey: string | undefined;
@@ -399,51 +396,6 @@ export function EndpointsPage({
     return { ...auth, profileId };
   }
 
-  async function send(): Promise<void> {
-    if (draft === null) {
-      return;
-    }
-    if (JSON.stringify(draft) !== savedRef.current) {
-      setTryResult({ ok: false, message: "Save before sending. Callers do not see this draft yet." });
-      return;
-    }
-    const url = tryUrl(origin, project.slug, draft.path, sample.params, sample.query);
-    const headers = new Headers();
-    for (const row of sample.headerRows) {
-      if (row.name.trim() !== "") {
-        headers.set(row.name.trim(), row.value);
-      }
-    }
-    setSending(true);
-    const started = performance.now();
-    try {
-      const response = await fetch(url, {
-        method: draft.method,
-        headers,
-        body: draft.method === "GET" || draft.method === "HEAD" ? undefined : sample.body,
-      });
-      const text = await response.text();
-      const matched = response.headers.get("x-mockrathon-mock-id");
-      const matchedCase = draft.cases.find((item) => item.id === matched);
-      setTryResult({
-        ok: true,
-        status: response.status,
-        ms: Math.round(performance.now() - started),
-        label: matchedCase ? caseLabel(draft, matchedCase) : "Unmatched",
-        body: prettyBody(text, response.headers.get("content-type")),
-      });
-    } catch {
-      setTryResult({
-        ok: false,
-        message: dirty
-          ? `The mock server did not answer at ${origin}. Your draft is still unsaved.`
-          : "The mock server did not answer.",
-      });
-    } finally {
-      setSending(false);
-    }
-  }
-
   async function runSample(): Promise<void> {
     if (draft === null) {
       return;
@@ -475,7 +427,7 @@ export function EndpointsPage({
       setSending(false);
     }
   }
-  sendRef.current = tab === "script" ? runSample : send;
+  sendRef.current = runSample;
 
   function update(patch: Partial<Draft>): void {
     setDraft((current) => (current ? { ...current, ...patch } : current));
@@ -893,7 +845,7 @@ export function EndpointsPage({
                   sample={sample}
                   dirty={dirty}
                   onSample={setSample}
-                  onSend={() => void send()}
+                  onSend={() => void runSample()}
                   sending={sending}
                   result={tryResult}
                 />

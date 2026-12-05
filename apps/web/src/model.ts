@@ -285,18 +285,6 @@ export function fillPath(template: string, params: Record<string, string>): stri
     .join("/");
 }
 
-export function tryUrl(
-  origin: string,
-  slug: string,
-  template: string,
-  params: Record<string, string>,
-  query: string,
-): string {
-  const path = fillPath(template, params);
-  const suffix = query === "" ? "" : query.startsWith("?") ? query : `?${query}`;
-  return `${origin}/p/${encodeURIComponent(slug)}${path}${suffix}`;
-}
-
 export function duplicatePath(template: string, taken: Set<string>): string {
   for (let index = 0; index < 50; index += 1) {
     const suffix = index === 0 ? "copy" : `copy-${index}`;

@@ -247,7 +247,6 @@ export function App() {
           <EndpointsPage
             key={project.id}
             project={project}
-            origin={origin}
             endpointId={route.endpointId}
             tab={route.tab}
             caseKey={route.caseKey}
