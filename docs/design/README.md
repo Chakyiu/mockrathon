@@ -1,36 +1,30 @@
-# Mockrathon Phase 1 UI direction
+# Mockrathon UI design pack
 
-Design only. These files specify the Mock Builder and the Admin Portal. They are not the application.
+Design specification and interactive prototypes for the Mock Builder, Inspector, and Admin Portal. These files define the **Precision Studio** visual system before changes are applied to `apps/web`.
 
-Open the prototypes in a browser from `docs/design/prototypes/`:
+Open the prototypes directly in any browser from `docs/design/prototypes/` (no build step or local server required):
 
 | Prototype | What it shows |
 |---|---|
-| `prototypes/builder.html` | Endpoint list and editor: cases, match, respond, script, auth, test, binary body, empty and error states |
-| `prototypes/inspector.html` | Live request log, match detail, pause, disconnect, empty |
-| `prototypes/admin.html` | Overview, people, roles, workspaces, management keys, audit, system settings |
+| `prototypes/builder.html` | Endpoint list and editor: folders, identity bar, numbered cases, Overview, Match, Respond (JSON/XML/Text/Binary/None/Script), Script, Auth, Test, Auth profiles, Files, Import / export, Workspace settings, empty/loading/error/read-only states |
+| `prototypes/inspector.html` | Live request log, filter toolbar, semantic method & status pills, stacked Request/Match/Response detail, live arrival flash, pause, disconnect, reconnecting, empty, cleared |
+| `prototypes/admin.html` | Overview KPIs & busiest routes, People + workspace access, Roles permission matrix, Workspaces, Management keys + one-time secret dialog, Audit log with expandable event details, System settings + danger confirmations |
 
-The type in the HTML files is a local stand-in (Segoe UI, Cascadia Mono). The specified faces are in `visual-direction.md`.
+The standalone HTML prototypes use a zero-network system font fallback stack (`Segoe UI Variable` / `-apple-system` + `Cascadia Mono` / `SF Mono` / `JetBrains Mono` if installed). The product app (`apps/web`) bundles `Plus Jakarta Sans` and `JetBrains Mono` as specified in `visual-direction.md`.
 
 ## Assumptions
 
-- **Audience.** People building mock APIs on their own machine, and the person who administers that install. Often the same person. Sometimes a small team on one self-hosted instance.
-- **Platform.** Desktop web, pointer first, useful down to about 1100px wide. Below that, navigation and the endpoint list collapse. Phone-width authoring is out of scope. The inspector remains readable when stacked.
-- **One product, two shells.** The builder is the daily tool. Admin is a separate place for people, roles, workspaces, management keys, audit, and system settings. Authors do not see admin in the builder navigation.
-- **Workspace is the noun.** The parent brief says “projects/workspaces.” This direction uses **workspace** for the container a caller hits and an author edits. There is no second level above it.
-- **Served URL.** Authors write route paths (`/v1/customers/:customerId`). The header shows the workspace base URL. The first workspace is the server root (`http://127.0.0.1:4010`). Later workspaces are prefixed (`http://127.0.0.1:4010/w/partner-sandbox`). The prefix is not repeated inside the path field.
-- **Cases.** One route has ordered cases. Each case has match conditions and one response. The last case is **Otherwise** and has no conditions. First match wins.
-- **Script contract shown in the prototypes** (`respond(req)` → status, headers, body) is a UX stand-in so the editor has something concrete to hold. The engine’s real contract can differ without changing the screen structure.
-- **Theme.** Light bench, dark wells for code and logs. No theme switch in Phase 1.
-- **No existing brand system.** This pack is the visual direction for the product. It is not a component library.
+- **Audience.** Developers building and testing mock APIs locally, plus the person administering a self-hosted instance for a small team.
+- **Platform.** Desktop web, pointer first, responsive down to 1100px (drawer nav + drawer endpoint list) and 760px (stacked editor and inspector detail).
+- **One product, two shells.** The builder is the daily workbench. Admin is a separate shell for people, roles, workspaces, management keys, audit logs, and system settings. Authors without admin permissions do not see Admin in navigation.
+- **Information architecture unchanged.** This visual redesign refreshes color, typography, surfaces, elevation, component craft, and visual density while preserving the existing routes, navigation structure, and product behavior shipped in `apps/web`.
+- **Theme.** Cool architectural light workbench (`--canvas` / `--surface` / cobalt primary accent) paired with a deep obsidian code instrument (`--well`) for code, scripts, and captured payloads. Single theme in Phase 1.
 
 ## How the pack maps to the product
 
 | File | Covers |
 |---|---|
-| `information-architecture.md` | Navigation, screen list, create / edit / test, inspector, admin |
-| `screen-specs.md` | Regions, actions, and states for each key screen |
-| `ux-notes.md` | Editors, binary upload and preview, inspector, import / export |
-| `visual-direction.md` | Type, color, spacing, motion |
-
-Parent requirements: builder UI is §4, admin portal is §5.
+| `visual-direction.md` | Precision Studio direction, typography, color tokens, contrast pairs, spacing, radii, elevation, controls, motion |
+| `screen-specs.md` | Shared chrome, regions, controls, copy, and resting/empty/loading/error states for every screen |
+| `ux-notes.md` | Syntax-highlighted editors, binary bodies, real-time inspector, import/export, keyboard and small-window contracts |
+| `information-architecture.md` | Navigation, routes, endpoint/case model, user flows, role matrix |
