@@ -17,6 +17,7 @@ function prepare(instance: Monaco): void {
     rules: [
       { token: "string", foreground: "7DD3A8" },
       { token: "string.key.json", foreground: "93B4FF" },
+      { token: "string.value.json", foreground: "7DD3A8" },
       { token: "number", foreground: "F5B971" },
       { token: "keyword", foreground: "C4A5FF" },
       { token: "comment", foreground: "8B97AE" },
