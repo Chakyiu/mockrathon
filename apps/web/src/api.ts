@@ -114,6 +114,24 @@ export type AuditEvent = {
   created_at: number;
 };
 
+export type RequestLog = {
+  id: string;
+  project_id: string;
+  mock_id: string | null;
+  received_at: number;
+  method: string;
+  path: string;
+  query: unknown;
+  headers: unknown;
+  body_preview: string | null;
+  body_truncated: boolean;
+  auth_result: string;
+  matched: boolean;
+  response_status: number | null;
+  duration_ms: number;
+  script_error: string | null;
+};
+
 export type MetricsSummary = {
   window: "24h";
   since: number;
@@ -188,6 +206,15 @@ export const api = {
   updateProject: (id: string, body: { name?: string; slug?: string; description?: string | null }) =>
     send<Project>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   mocks: (projectId: string) => send<ServerMock[]>(`/api/projects/${projectId}/mocks`),
+  requestLogs: (projectId: string, cursor?: string) => {
+    const params = new URLSearchParams({ limit: "100" });
+    if (cursor !== undefined) {
+      params.set("cursor", cursor);
+    }
+    return send<{ items: RequestLog[]; next_cursor: string | null }>(
+      `/api/projects/${projectId}/request-logs?${params.toString()}`,
+    );
+  },
   testRequest: (projectId: string, body: TestRequestInput) =>
     send<TestRequestResult>(`/api/projects/${projectId}/test-request`, {
       method: "POST",

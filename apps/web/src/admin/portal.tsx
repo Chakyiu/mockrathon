@@ -23,6 +23,24 @@ const NAV = [
   ["settings", "Settings"],
 ] as const;
 
+const ADMIN_ICONS: Record<(typeof NAV)[number][0], string> = {
+  overview: "M4 13h6V4H4zm10 7h6V4h-6zM4 20h6v-4H4zm10-11h6V4h-6z",
+  people: "M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-3.87M14 3.13a4 4 0 0 1 0 7.75M11 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+  roles: "M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7z",
+  workspaces: "M4 7h16M4 12h16M4 17h16",
+  keys: "M14 10a4 4 0 1 0-4 4c.35 0 .69-.04 1-.13L12.5 15H15v2.5h2.5V20H20v-2.5l-6-6c.09-.31.13-.65.13-1Z",
+  audit: "M8 3h8l4 4v14H8zM8 3v18m4-11h5m-5 4h5",
+  settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8 4-.9-2.1 1.4-2-1.8-1.8-2 1.4L14.6 6h-5.2l-.9 2.1-2-1.4-1.8 1.8 1.4 2L6 12l2.1.9-1.4 2 1.8 1.8 2-1.4.9 2.1h5.2l.9-2.1 2 1.4 1.8-1.8-1.4-2L22 12Z",
+};
+
+function AdminIcon({ id }: { id: (typeof NAV)[number][0] }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ADMIN_ICONS[id]} />
+    </svg>
+  );
+}
+
 export function AdminPortal({
   me,
   projects,
@@ -44,7 +62,7 @@ export function AdminPortal({
   const current = NAV.some(([id]) => id === section) ? section : "overview";
   const home = projects[0] ? `/w/${projects[0].id}/endpoints` : "/";
   return (
-    <div className="app">
+    <div className="app admin-app">
       <header className="header">
         <a
           className="mark"
@@ -54,11 +72,30 @@ export function AdminPortal({
             go(home);
           }}
         >
+          <span className="mark-emblem" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
+              <path d="M4 5.5 9.5 10 4 14.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M10 14.5h6" stroke="#2558D9" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </span>
           Mockrathon
         </a>
-        <span className="live">Admin</span>
+        <span className="live admin-pill">Admin</span>
+        <a
+          className="back-link"
+          href={home}
+          onClick={(event) => {
+            event.preventDefault();
+            go(home);
+          }}
+        >
+          Back to {projects[0]?.name ?? "workspace"}
+        </a>
         <details className="account">
-          <summary>{me.display_name}</summary>
+          <summary>
+            <span className="avatar" aria-hidden="true">{initialsOf(me.display_name)}</span>
+            {me.display_name}
+          </summary>
           <div className="account-panel">
             <p>{me.is_system_admin ? "System admin" : "Project admin"}</p>
             <button type="button" onClick={onSignOut}>
@@ -83,6 +120,7 @@ export function AdminPortal({
                 go(`/admin/${id}`);
               }}
             >
+              <AdminIcon id={id} />
               {label}
             </a>
           ))}
@@ -114,6 +152,10 @@ export function AdminPortal({
       </div>
     </div>
   );
+}
+
+function initialsOf(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "M";
 }
 
 function PeoplePage({ me, projects }: { me: Me; projects: Project[] }) {

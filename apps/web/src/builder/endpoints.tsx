@@ -67,6 +67,8 @@ export function EndpointsPage({
   endpointId,
   tab,
   caseKey,
+  seedMethod,
+  seedPath,
   readOnly = false,
   go,
   registerLeave,
@@ -76,6 +78,8 @@ export function EndpointsPage({
   endpointId: string | undefined;
   tab: Tab;
   caseKey: string | undefined;
+  seedMethod?: string;
+  seedPath?: string;
   readOnly?: boolean;
   go: (href: string, replace?: boolean) => void;
   registerLeave: (ask: (then: () => void) => void) => () => void;
@@ -150,6 +154,16 @@ export function EndpointsPage({
       if (holdNew.current) {
         return;
       }
+      const method = METHODS.includes(seedMethod as (typeof METHODS)[number]) ? seedMethod! : "GET";
+      const path = seedPath !== undefined && isPathTemplate(seedPath) ? seedPath : "/";
+      if (seedMethod !== undefined || seedPath !== undefined) {
+        const next = blankDraft(method, path);
+        holdNew.current = true;
+        setDraft(next);
+        setSavedJson("");
+        setMissing(false);
+        return;
+      }
       go(`/w/${project.id}/endpoints`, true);
       return;
     }
@@ -182,7 +196,7 @@ export function EndpointsPage({
     const copy = structuredClone(found);
     setDraft(copy);
     setSavedJson(JSON.stringify(copy));
-  }, [groups, endpointId, go, project.id]);
+  }, [groups, endpointId, seedMethod, seedPath, go, project.id]);
 
   useEffect(() => {
     setSample({ params: {}, query: "", headerRows: [], body: "" });
@@ -523,7 +537,7 @@ export function EndpointsPage({
     <div className="work">
       <aside className={listOpen ? "list open" : "list"} aria-label="Endpoints">
         <div className="list-head">
-          <label className="grow">
+          <label className="grow search-wrap">
             <span className="sr">Search endpoints</span>
             <input
               ref={searchRef}
@@ -532,6 +546,7 @@ export function EndpointsPage({
               placeholder="Search method or path"
               onChange={(event) => setSearch(event.target.value)}
             />
+            <kbd aria-hidden="true">/</kbd>
           </label>
           {!readOnly && !showEmpty(groups, endpointId) && (
             <button type="button" className="quiet list-new" aria-label="New endpoint" onClick={openCreate}>
@@ -1017,7 +1032,7 @@ export function EndpointsPage({
           });
         }}
       >
-        <span className="mono">{row.method}</span>
+        <span className={`method-badge method-${row.method.toLowerCase()}`}>{row.method === "DELETE" ? "DEL" : row.method}</span>
         <span className="mono grow">{row.path}</span>
         {!row.enabled && <span className="off">Off</span>}
       </button>
