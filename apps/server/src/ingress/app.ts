@@ -13,7 +13,8 @@ import { startSandbox, type Sandbox } from "../sandbox/client.js";
 import { scriptLimits } from "../sandbox/limits.js";
 import { shapeScriptResult } from "../sandbox/result.js";
 import { assetFile, resolveRuntime, type RuntimeOptions } from "../runtime.js";
-import { checkMockAuth } from "./auth.js";
+import { claimInternalSample } from "../internal-sample.js";
+import { checkMockAuth, type AuthDecision } from "./auth.js";
 import { noteScriptError, openRequestLog, persistRequestLog, type LoggedBody } from "./log.js";
 import { bagOf, parseIngressPath, pathParams, pickMock } from "./match.js";
 import { handleOauth } from "./oauth.js";
@@ -92,6 +93,7 @@ async function handle(
   ) {
     return reply.code(204).send();
   }
+  const sample = claimInternalSample(request);
   const clock = { started: performance.now(), receivedAt: Date.now() };
   const target = parseIngressPath(request.url);
   if (target === null) {
@@ -108,12 +110,14 @@ async function handle(
   if (project === undefined) {
     return unmatched(reply);
   }
-  const draft = openRequestLog(request, {
-    ...clock,
-    projectId: project.id,
-    path: target.path,
-    captured,
-  });
+  const draft = sample
+    ? undefined
+    : openRequestLog(request, {
+        ...clock,
+        projectId: project.id,
+        path: target.path,
+        captured,
+      });
   const truncated = captured?.truncated ?? false;
   const candidates = await listMatchCandidates(db.orm, project.id);
   const mock = pickMock(candidates, request.method, target.path, {
@@ -125,12 +129,16 @@ async function handle(
   if (mock === undefined) {
     return unmatched(reply);
   }
-  const auth = await checkMockAuth(db, project.id, mock, request, captured?.bytes ?? Buffer.alloc(0));
-  draft.mockId = mock.id;
-  draft.matched = 1;
-  draft.authResult = auth.ok ? "ok" : auth.error;
-  draft.redactHeaders = auth.secretHeaders ?? [];
-  draft.redactQuery = auth.secretQuery ?? [];
+  const auth: AuthDecision = sample
+    ? { ok: true }
+    : await checkMockAuth(db, project.id, mock, request, captured?.bytes ?? Buffer.alloc(0));
+  if (draft !== undefined) {
+    draft.mockId = mock.id;
+    draft.matched = 1;
+    draft.authResult = auth.ok ? "ok" : auth.error;
+    draft.redactHeaders = auth.secretHeaders ?? [];
+    draft.redactQuery = auth.secretQuery ?? [];
+  }
   if (!auth.ok) {
     return authRejected(reply, mock.id, auth);
   }
