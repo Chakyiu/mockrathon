@@ -44,35 +44,62 @@ export function OverviewPage({ me }: { me: Me }) {
       <div className="figures">
         <article className="figure">
           <h2>Requests</h2>
-          <p>{figures === null ? "Loading…" : figures.count.toLocaleString()}</p>
+          <p className="figure-val">{figures === null ? "Loading…" : figures.count.toLocaleString()}</p>
+          <p className="figure-sub">
+            {figures === null ? "Across workspaces" : `Across ${figures.workspaces.toLocaleString()} workspaces`}
+          </p>
         </article>
         <article className="figure">
           <h2>Unmatched</h2>
-          <p>
+          <p className="figure-val">
             {figures === null ? (
               "Loading…"
             ) : (
               <>
-                {figures.unmatched.toLocaleString()} <span className="help">{percent(figures.unmatched, figures.count)}</span>
+                {figures.unmatched.toLocaleString()}{" "}
+                <span className="pill pill-warn">{percent(figures.unmatched, figures.count)}</span>
               </>
             )}
           </p>
+          <p className="figure-sub">No matching route or off</p>
         </article>
         <article className="figure">
           <h2>Script stops</h2>
-          <p>{figures === null ? "Loading…" : figures.script_stops.toLocaleString()}</p>
+          <p className="figure-val">{figures === null ? "Loading…" : figures.script_stops.toLocaleString()}</p>
+          <p className="figure-sub">Timeouts & memory caps</p>
         </article>
         <article className="figure">
           <h2>Workspaces</h2>
-          <p>{figures === null ? "Loading…" : figures.workspaces.toLocaleString()}</p>
+          <p className="figure-val">{figures === null ? "Loading…" : figures.workspaces.toLocaleString()}</p>
+          <p className="figure-sub">In this admin scope</p>
         </article>
       </div>
       {figures !== null && (
-        <p className="help">
-          2xx {figures.status_class["2xx"]} · 3xx {figures.status_class["3xx"]} · 4xx {figures.status_class["4xx"]} · 5xx{" "}
-          {figures.status_class["5xx"]}
-          {figures.mean_duration_ms !== null && ` · mean ${Math.round(figures.mean_duration_ms)} ms`}
-        </p>
+        <div className="summary-strip">
+          <span>
+            2xx <strong>{figures.status_class["2xx"].toLocaleString()}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            3xx <strong>{figures.status_class["3xx"].toLocaleString()}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            4xx <strong>{figures.status_class["4xx"].toLocaleString()}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            5xx <strong>{figures.status_class["5xx"].toLocaleString()}</strong>
+          </span>
+          {figures.mean_duration_ms !== null && (
+            <>
+              <span>·</span>
+              <span>
+                mean <strong>{Math.round(figures.mean_duration_ms)} ms</strong>
+              </span>
+            </>
+          )}
+        </div>
       )}
       <h2>Busiest routes</h2>
       {figures === null ? (

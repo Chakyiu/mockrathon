@@ -1619,23 +1619,30 @@ function RespondPane({
         <div className="pair">
           <label className="field" htmlFor="status-code">
             Status
-            <input
-              id="status-code"
-              className="mono"
-              inputMode="numeric"
-              list="status-presets"
-              value={item.status}
-              onChange={(event) => onChange({ status: Number(event.target.value) })}
-            />
+            <div className="input-adorn">
+              <span className={`dot ${statusDotClass(item.status)}`} aria-hidden="true" />
+              <input
+                id="status-code"
+                className="mono"
+                inputMode="numeric"
+                list="status-presets"
+                value={item.status}
+                onChange={(event) => onChange({ status: Number(event.target.value) })}
+              />
+            </div>
           </label>
           <label className="field" htmlFor="delay-ms">
             Delay
-            <input
-              id="delay-ms"
-              inputMode="numeric"
-              value={item.delay}
-              onChange={(event) => onChange({ delay: Number(event.target.value) })}
-            />
+            <div className="input-adorn">
+              <input
+                id="delay-ms"
+                className="mono"
+                inputMode="numeric"
+                value={item.delay}
+                onChange={(event) => onChange({ delay: Number(event.target.value) })}
+              />
+              <span className="input-suffix">ms</span>
+            </div>
             <span className="help">Waits before sending. 0 is immediate.</span>
           </label>
         </div>
@@ -1979,6 +1986,16 @@ function TryReadout({ result }: { result: TryResult | null }) {
       <pre className="mono well-inline">{result.body}</pre>
     </div>
   );
+}
+
+function statusDotClass(status: number): string {
+  if (status >= 500) {
+    return "dot-err";
+  }
+  if (status >= 400) {
+    return "dot-warn";
+  }
+  return "dot-ok";
 }
 
 function replaceAt<T>(items: T[], index: number, next: T): T[] {
