@@ -37,7 +37,7 @@ test.describe.serial("builder", () => {
     await page.getByLabel("Path").fill("/items/:id");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
     const base = (await page.getByTestId("base-url").innerText()).trim();
     const response = await request.get(`${base}/items/1`);
     expect(response.status()).toBe(200);
@@ -47,6 +47,61 @@ test.describe.serial("builder", () => {
     const result = page.getByTestId("try-result");
     await expect(result).toContainText("200");
     await expect(result).toContainText('"ok": true');
+  });
+
+  test("respond controls explain actions and keep draft save behavior", async ({ page, request }) => {
+    await openBuilder(page);
+    await page.getByRole("button", { name: "New endpoint" }).click();
+    await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/respond-controls");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+
+    const more = page.locator(".identity .more summary");
+    await expect(more).toContainText("More actions");
+    await expect(more).toHaveAttribute("aria-haspopup", "menu");
+    await expect(page.locator(".save-status")).toHaveText("Unsaved changes");
+
+    const removeContentType = page.getByRole("button", { name: "Remove Content-Type header" });
+    await expect(removeContentType).toHaveText("Remove header");
+
+    await page.getByRole("button", { name: "Add header" }).click();
+    const newName = page.getByLabel("Header name").nth(1);
+    await expect(newName).toBeFocused();
+    await newName.fill("X-Trace");
+    await page.getByLabel("Header value").nth(1).fill("abc123");
+    await page.locator("#status-code").fill("202");
+    await page.locator("#delay-ms").fill("5");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
+
+    const base = (await page.getByTestId("base-url").innerText()).trim();
+    const beforeRemoval = await request.get(`${base}/respond-controls`);
+    expect(beforeRemoval.status()).toBe(202);
+    expect(beforeRemoval.headers()["x-trace"]).toBe("abc123");
+
+    await page.getByRole("button", { name: "Remove X-Trace header" }).click();
+    await expect(page.getByLabel("Header name")).toBeFocused();
+    const stillUnsaved = await request.get(`${base}/respond-controls`);
+    expect(stillUnsaved.headers()["x-trace"]).toBe("abc123");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
+    const afterSave = await request.get(`${base}/respond-controls`);
+    expect(afterSave.headers()["x-trace"]).toBeUndefined();
+
+    await page.reload();
+    await expect(page.locator("#status-code")).toHaveValue("202");
+    await expect(page.locator("#delay-ms")).toHaveValue("5");
+
+    const file = join(fileURLToPath(new URL(".", import.meta.url)), "respond-pixel.png");
+    writeFileSync(file, png);
+    try {
+      await page.getByRole("radio", { name: "Binary" }).click();
+      await page.getByLabel("Choose file").setInputFiles(file);
+      await expect(page.getByText("The file stays in Files.")).toBeVisible();
+      const removeBinary = page.getByRole("button", { name: "Remove respond-pixel.png from response" });
+      await expect(removeBinary).toHaveText("Remove from response");
+    } finally {
+      rmSync(file, { force: true });
+    }
   });
 
   test("edits overview details and controls cases", async ({ page }) => {
@@ -66,12 +121,12 @@ test.describe.serial("builder", () => {
     await page.getByRole("switch", { name: "Case enabled" }).click();
     await expect(caseStrip.getByRole("tab", { name: /Otherwise/ })).toContainText("Off");
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
 
     await page.getByRole("button", { name: "Add case" }).click();
     await page.getByLabel("Name").fill("First overview case");
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
 
     await page.getByRole("button", { name: "Add case" }).click();
     await page.getByLabel("Name").fill("Second overview case");
@@ -81,7 +136,7 @@ test.describe.serial("builder", () => {
     await page.getByRole("switch", { name: "Case enabled" }).click();
     await expect(caseStrip.locator("button[role=tab]").nth(0)).toContainText("Off");
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
 
     await page.reload();
     await page.getByRole("tab", { name: "Overview", exact: true }).click();
@@ -94,7 +149,7 @@ test.describe.serial("builder", () => {
     await expect(caseStrip).not.toContainText("Second overview case");
     await expect(page.getByText("Unsaved changes")).toBeVisible();
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
 
     await page.getByRole("tab", { name: /Otherwise/ }).click();
     await expect(page.getByLabel("Name")).toBeDisabled();
@@ -127,11 +182,11 @@ test.describe.serial("builder", () => {
     await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/health");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
 
     await page.getByRole("button", { name: "Add case" }).click();
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
     await page.getByRole("tab", { name: "Otherwise" }).click();
     await page.getByRole("tab", { name: "Script" }).click();
 
@@ -140,14 +195,14 @@ test.describe.serial("builder", () => {
     expect(wellBox!.width).toBeGreaterThan(300);
 
     await page.getByRole("tab", { name: "Case 1" }).click();
-    await page.getByText("More", { exact: true }).click();
+    await page.locator(".identity .more summary").click();
     await page.getByRole("button", { name: "Delete case" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete case" }).click();
     await expect(page.getByRole("tablist", { name: "Cases" }).getByRole("tab")).toHaveCount(1);
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
 
-    await page.getByText("More", { exact: true }).click();
+    await page.locator(".identity .more summary").click();
     await page.getByRole("button", { name: "Delete endpoint" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page.getByRole("button", { name: "GET /health" })).toHaveCount(0);
@@ -160,12 +215,12 @@ test.describe.serial("builder", () => {
     await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/responsive-source");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
     await page.getByRole("button", { name: "New endpoint" }).click();
     await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/responsive-target");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
 
     for (const width of [1000, 500]) {
       await page.setViewportSize({ width, height: 800 });
@@ -194,7 +249,7 @@ test.describe.serial("builder", () => {
     await page.getByRole("dialog", { name: "New endpoint" }).getByLabel("Path").fill("/health");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(page.locator(".save-status")).toHaveText("Saved");
 
     const base = (await page.getByTestId("base-url").innerText()).trim();
     const response = await request.get(`${base}/health?status=paid`);

@@ -426,7 +426,7 @@ textarea {
 
 .help,
 .meta,
-.unsaved {
+.save-status {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
@@ -609,6 +609,12 @@ textarea {
   min-height: 32px;
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+}
+
+.chevron {
+  font-size: 10px;
+  line-height: 1;
 }
 
 .more summary::-webkit-details-marker {
@@ -873,7 +879,7 @@ fieldset.respond.plain {
 
 .identity label,
 .identity .field,
-.save-slot .unsaved {
+.save-slot .save-status {
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
@@ -928,12 +934,12 @@ fieldset.respond.plain {
 
 .save-slot {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
 }
 
-.unsaved.is-hidden {
-  visibility: hidden;
+.save-slot .save-status.saved {
+  color: var(--success);
 }
 
 .respond {
@@ -995,10 +1001,16 @@ fieldset.respond.plain {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 8px;
   align-items: center;
+  padding-bottom: 8px;
+}
+
+.hrow + .hrow {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
 }
 
 .hrow .h-value {
-  grid-column: 1 / -1;
+  grid-column: 1;
 }
 
 .hrow input {
@@ -1013,6 +1025,28 @@ fieldset.respond.plain {
   border: 0;
   min-height: 32px;
   padding: 0 4px;
+}
+
+.hrow .remove-header {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  white-space: nowrap;
+}
+
+.hrow .remove-header:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: transparent;
+  color: var(--danger);
+}
+
+.headers > .add-header {
+  align-self: start;
+  width: auto;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  min-height: 32px;
+  padding: 0 12px;
 }
 
 .instrument {
@@ -1119,6 +1153,10 @@ fieldset.respond.plain {
 @container editor (max-width: 560px) {
   .respond {
     grid-template-columns: 1fr;
+  }
+
+  .hrow .remove-header {
+    min-height: 44px;
   }
 }
 
@@ -1867,7 +1905,7 @@ details.account summary:hover {
 
 .identity label,
 .identity .field,
-.save-slot .unsaved {
+.save-slot .save-status {
   color: var(--subtle-text);
   font-size: 11.5px;
   font-weight: 600;
