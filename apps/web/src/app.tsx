@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, api, type Me, type Project } from "./api";
+import { ApiError, api, type InstallSettings, type Me, type Project } from "./api";
 import { AdminPortal } from "./admin/portal";
 import { AuthPage } from "./builder/auth-page";
 import { EndpointsPage } from "./builder/endpoints";
@@ -10,6 +10,7 @@ import { TransferPage } from "./builder/transfer";
 import { Shell } from "./builder/shell";
 import { Dialog } from "./dialog";
 import { LeaveProvider } from "./leave";
+import { CreateWorkspaceForm } from "./workspace-form";
 import { TABS, type Tab } from "./model";
 
 type Route =
@@ -32,6 +33,7 @@ export function App() {
   const [setupRequired, setSetupRequired] = useState(false);
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [origin, setOrigin] = useState("http://127.0.0.1:8080");
+  const [installSettings, setInstallSettings] = useState<InstallSettings | null>(null);
   const [loadError, setLoadError] = useState("");
   const [creating, setCreating] = useState(false);
   const leaveRef = useRef<(then: () => void) => void>((then) => then());
@@ -64,6 +66,7 @@ export function App() {
       .then((runtime) => {
         if (!cancel) {
           setOrigin(runtime.ingress_origin);
+          setInstallSettings(runtime.install_settings);
         }
       })
       .catch(() => undefined);
@@ -117,6 +120,16 @@ export function App() {
         ? list.map((item) => (item.id === project.id ? project : item))
         : [...list, project];
     });
+  }
+
+  function removeProject(projectId: string): void {
+    const remaining = (projects ?? []).filter((item) => item.id !== projectId);
+    setProjects(remaining);
+    if (remaining.length > 0) {
+      go("/w/" + remaining[0].id + "/endpoints", true);
+    } else {
+      go("/", true);
+    }
   }
 
   function remember(project: Project, open = true): void {
@@ -179,6 +192,7 @@ export function App() {
         section={route.section}
         go={go}
         onProjects={setProjects}
+        onProjectCreated={(project) => remember(project)}
         onSignOut={() => void signOut()}
       />
     );
@@ -188,7 +202,7 @@ export function App() {
       return (
         <main className="gate">
           <h1>Mockrathon</h1>
-          <CreateWorkspace onCreated={remember} />
+          <CreateWorkspaceForm origin={origin} onCreated={remember} />
         </main>
       );
     }
@@ -235,7 +249,16 @@ export function App() {
         ) : route.section === "auth" ? (
           <AuthPage project={project} readOnly={readOnly} />
         ) : route.section === "settings" ? (
-          <SettingsPage project={project} readOnly={readOnly} onUpdated={store} />
+          <SettingsPage
+            project={project}
+            me={me}
+            origin={origin}
+            installSettings={installSettings}
+            go={go}
+            registerLeave={registerLeave}
+            onUpdated={store}
+            onDeleted={removeProject}
+          />
         ) : route.section === "inspector" ? (
           <InspectorPage project={project} origin={origin} go={go} />
         ) : route.section === "transfer" ? (
@@ -263,92 +286,16 @@ export function App() {
       </Shell>
       {creating && (
         <Dialog title="New workspace" onClose={() => setCreating(false)}>
-          <CreateWorkspace onCreated={remember} onCancel={() => setCreating(false)} />
+          <CreateWorkspaceForm
+            origin={origin}
+            onCreated={remember}
+            onCancel={() => setCreating(false)}
+            importHref={"/w/" + project.id + "/transfer"}
+            go={go}
+          />
         </Dialog>
       )}
     </LeaveProvider>
-  );
-}
-
-function CreateWorkspace({
-  onCreated,
-  onCancel,
-}: {
-  onCreated: (project: Project) => void;
-  onCancel?: () => void;
-}) {
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [slugTouched, setSlugTouched] = useState(false);
-  const [issue, setIssue] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent): Promise<void> {
-    event.preventDefault();
-    if (name.trim() === "") {
-      setIssue("Name is required.");
-      return;
-    }
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-      setIssue("Use a slug of lowercase letters, numbers, and hyphens.");
-      return;
-    }
-    setBusy(true);
-    setIssue("");
-    try {
-      onCreated(await api.createProject({ name: name.trim(), slug }));
-    } catch (error) {
-      setIssue(error instanceof ApiError && error.message === "slug_taken" ? "That slug is already used." : messageOf(error));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className="stack gate-form" onSubmit={(event) => void submit(event)}>
-      <label htmlFor="workspace-name">
-        Name
-        <input
-          id="workspace-name"
-          autoFocus
-          value={name}
-          onChange={(event) => {
-            const next = event.target.value;
-            setName(next);
-            if (!slugTouched) {
-              setSlug(slugify(next));
-            }
-          }}
-        />
-      </label>
-      <label htmlFor="workspace-slug">
-        Slug
-        <input
-          id="workspace-slug"
-          className="mono"
-          value={slug}
-          onChange={(event) => {
-            setSlugTouched(true);
-            setSlug(event.target.value);
-          }}
-        />
-      </label>
-      <p className="help">Callers use /p/{slug || "slug"} on the mock server.</p>
-      {issue !== "" && (
-        <p className="issue" role="alert">
-          {issue}
-        </p>
-      )}
-      <div className="actions">
-        {onCancel && (
-          <button type="button" className="quiet" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? "Creating…" : "Create workspace"}
-        </button>
-      </div>
-    </form>
   );
 }
 
@@ -501,17 +448,4 @@ function parseRoute(href: string): Route {
     seedMethod: url.searchParams.get("method") ?? undefined,
     seedPath: url.searchParams.get("path") ?? undefined,
   };
-}
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 63);
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : "Could not create the workspace.";
 }

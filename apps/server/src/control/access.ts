@@ -16,7 +16,7 @@ import { readSessionCookie, sha256 } from "./identity.js";
 export const ROLES = ["owner", "admin", "editor", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 
-type Action = "read" | "write" | "settings" | "keys" | "members" | "delete";
+type Action = "read" | "write" | "settings" | "keys" | "members" | "members_read" | "export" | "delete";
 
 export type Actor = {
   user: UsersTable;
@@ -163,7 +163,11 @@ function can(actor: Actor, projectId: string, action: Action): boolean {
   if (actor.apiKey !== undefined && role === undefined) {
     return false;
   }
-  if (actor.apiKey === undefined && actor.user.is_system_admin === 1 && (action === "read" || action === "delete")) {
+  if (
+    actor.apiKey === undefined &&
+    actor.user.is_system_admin === 1 &&
+    (action === "read" || action === "members_read" || action === "export" || action === "delete")
+  ) {
     return true;
   }
   if (role === undefined) {
@@ -175,7 +179,7 @@ function can(actor: Actor, projectId: string, action: Action): boolean {
   if (action === "write") {
     return role === "editor" || role === "admin" || role === "owner";
   }
-  if (action === "settings" || action === "keys" || action === "members") {
+  if (action === "settings" || action === "keys" || action === "members" || action === "members_read" || action === "export") {
     return role === "admin" || role === "owner";
   }
   return role === "owner";
@@ -185,11 +189,17 @@ function actionFor(method: string, rest: string): Action {
   if (rest === "test-request") {
     return "read";
   }
+  if (rest === "members" && (method === "GET" || method === "HEAD")) {
+    return "members_read";
+  }
   if (rest === "members" || rest.startsWith("members/")) {
     return "members";
   }
   if (rest === "api-keys" || rest.startsWith("api-keys/")) {
     return "keys";
+  }
+  if (rest === "export" && (method === "GET" || method === "HEAD")) {
+    return "export";
   }
   if (rest === "export" || rest === "import/openapi") {
     return "settings";

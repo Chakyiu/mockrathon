@@ -4,6 +4,7 @@ import multipart from "@fastify/multipart";
 import Fastify from "fastify";
 import { resolveRuntime, type RuntimeOptions } from "../runtime.js";
 import { registerGuard } from "./access.js";
+import { loadInstallSettings } from "./install-settings.js";
 import { registerAuthRoutes } from "./auth.js";
 import { registerPlatformRoutes } from "./platform.js";
 import { registerAssetRoutes } from "./assets.js";
@@ -32,6 +33,7 @@ export function createControl(db: AppDatabase, loggerOrOptions: boolean | Runtim
   });
   app.get("/api/runtime", async () => ({
     ingress_origin: ingressOrigin(),
+    install_settings: await loadInstallSettings(db),
   }));
   registerGuard(app, db);
   registerPlatformRoutes(app, db);

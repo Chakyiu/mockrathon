@@ -10,6 +10,7 @@ import {
   type Role,
 } from "../api";
 import { Dialog } from "../dialog";
+import { CreateWorkspaceForm } from "../workspace-form";
 import { AuditPage } from "./audit";
 import { OverviewPage } from "./overview";
 
@@ -48,6 +49,7 @@ export function AdminPortal({
   section,
   go,
   onProjects,
+  onProjectCreated,
   onSignOut,
 }: {
   me: Me;
@@ -56,6 +58,7 @@ export function AdminPortal({
   section: string;
   go: (href: string, replace?: boolean) => void;
   onProjects: (projects: Project[]) => void;
+  onProjectCreated: (project: Project) => void;
   onSignOut: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -131,7 +134,7 @@ export function AdminPortal({
           ) : current === "roles" ? (
             <RolesPage />
           ) : current === "workspaces" ? (
-            <WorkspacesPage me={me} projects={projects} origin={origin} go={go} onProjects={onProjects} />
+            <WorkspacesPage me={me} projects={projects} origin={origin} go={go} onProjects={onProjects} onProjectCreated={onProjectCreated} />
           ) : current === "keys" ? (
             <KeysPage me={me} projects={projects} />
           ) : current === "settings" ? (
@@ -462,97 +465,295 @@ function WorkspacesPage({
   origin,
   go,
   onProjects,
+  onProjectCreated,
 }: {
   me: Me;
   projects: Project[];
   origin: string;
   go: (href: string) => void;
   onProjects: (projects: Project[]) => void;
+  onProjectCreated: (project: Project) => void;
 }) {
   const [issue, setIssue] = useState("");
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [copiedId, setCopiedId] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<Project | null>(null);
+  const [confirmSlug, setConfirmSlug] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [counts, setCounts] = useState<Record<string, { endpoints: number | null; members: number | null }>>({});
+
+  useEffect(() => {
+    let cancel = false;
+    setCounts({});
+    const merge = (projectId: string, patch: Partial<{ endpoints: number | null; members: number | null }>) => {
+      if (cancel) {
+        return;
+      }
+      setCounts((current) => ({
+        ...current,
+        [projectId]: {
+          endpoints: current[projectId]?.endpoints ?? null,
+          members: current[projectId]?.members ?? null,
+          ...patch,
+        },
+      }));
+    };
+    for (const project of projects) {
+      void api.mocks(project.id).then(
+        (mocks) => merge(project.id, { endpoints: countEndpoints(mocks) }),
+        () => merge(project.id, { endpoints: null }),
+      );
+      if (canManage(me, project.id) || me.is_system_admin) {
+        void api.members(project.id).then(
+          (members) => merge(project.id, { members: members.length }),
+          () => merge(project.id, { members: null }),
+        );
+      }
+    }
+    return () => {
+      cancel = true;
+    };
+  }, [projects, me]);
+
+  function copyBase(project: Project): void {
+    void navigator.clipboard.writeText(origin + "/p/" + project.slug).then(() => {
+      setCopiedId(project.id);
+      window.setTimeout(() => setCopiedId((current) => (current === project.id ? "" : current)), 1400);
+    });
+  }
 
   async function remove(project: Project): Promise<void> {
-    if (!window.confirm(`Delete ${project.name}? Endpoints in it are removed.`)) {
-      return;
-    }
+    setDeleteBusy(true);
+    setIssue("");
     try {
       await api.deleteProject(project.id);
       onProjects(projects.filter((item) => item.id !== project.id));
+      setDeleting(null);
     } catch (error) {
       setIssue(messageOf(error));
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
+  const needle = query.trim().toLowerCase();
+  const filtered = projects.filter((project) => {
+    const role = me.memberships.find((item) => item.project_id === project.id)?.role;
+    const matchesQuery = needle === "" || project.name.toLowerCase().includes(needle) || project.slug.toLowerCase().includes(needle);
+    const matchesRole = roleFilter === "all" || role === roleFilter;
+    return matchesQuery && matchesRole;
+  });
+
   return (
-    <section className="page">
-      <header className="page-head">
-        <h1>Workspaces</h1>
+    <section className="page admin-workspaces">
+      <header className="page-head workspace-directory-head">
+        <div>
+          <h1>Workspaces</h1>
+          <p className="page-intro">Open, copy, export, or remove mock API workspaces.</p>
+        </div>
+        <button type="button" className="primary" onClick={() => setCreating(true)}>
+          New workspace
+        </button>
       </header>
       {issue !== "" && (
-        <p className="issue" role="alert">
+        <p className="error-box" role="alert">
           {issue}
         </p>
       )}
-      <table className="data">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Base URL</th>
-            <th>Your role</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {projects.map((project) => {
-            const role = me.memberships.find((item) => item.project_id === project.id)?.role;
-            const canDelete = role === "owner" || me.is_system_admin;
-            return (
-              <tr key={project.id}>
-                <td>
-                  <a
-                    href={`/w/${project.id}/endpoints`}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      go(`/w/${project.id}/endpoints`);
-                    }}
-                  >
-                    {project.name}
-                  </a>
-                </td>
-                <td className="mono">
-                  {origin}/p/{project.slug}
-                </td>
-                <td>{role ? roleLabel(role) : me.is_system_admin ? "System admin" : ""}</td>
-                <td>
-                  {canManage(me, project.id) && (
-                    <button
-                      type="button"
-                      className="quiet"
-                      onClick={() => {
-                        void api.downloadExport(project.id, project.slug).catch((error: unknown) => {
-                          setIssue(messageOf(error));
-                        });
-                      }}
-                    >
-                      Export
-                    </button>
-                  )}
-                  {canDelete && (
-                    <button type="button" className="text danger" onClick={() => void remove(project)}>
-                      Delete
-                    </button>
-                  )}
-                </td>
+      {projects.length > 0 && (
+        <div className="workspace-filterbar">
+          <label htmlFor="workspace-search">
+            <span className="sr">Search workspaces</span>
+            <input
+              id="workspace-search"
+              placeholder="Search by name or slug…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <label htmlFor="workspace-role-filter">
+            <span className="sr">Role filter</span>
+            <select id="workspace-role-filter" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
+              <option value="all">All roles</option>
+              <option value="owner">Owner</option>
+              <option value="admin">Admin</option>
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {projects.length === 0 ? (
+        <div className="state-view empty-workspaces">
+          <h2>No workspaces yet.</h2>
+          <p>Create a workspace to start serving mock routes.</p>
+          <button type="button" className="primary" onClick={() => setCreating(true)}>
+            New workspace
+          </button>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="state-view empty-workspaces">
+          <h2>No workspace matches these filters.</h2>
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => {
+              setQuery("");
+              setRoleFilter("all");
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data workspaces-table">
+            <thead>
+              <tr>
+                <th>Workspace</th>
+                <th>Base URL</th>
+                <th className="numeric">Endpoints</th>
+                <th className="numeric">Members</th>
+                <th>Your role</th>
+                <th></th>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {projects.length === 0 && <p>No workspaces yet.</p>}
+            </thead>
+            <tbody>
+              {filtered.map((project) => {
+                const role = me.memberships.find((item) => item.project_id === project.id)?.role;
+                const canDelete = role === "owner" || me.is_system_admin;
+                const base = origin + "/p/" + project.slug;
+                return (
+                  <tr key={project.id}>
+                    <td className="workspace-name-cell">
+                      <a
+                        href={"/w/" + project.id + "/endpoints"}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          go("/w/" + project.id + "/endpoints");
+                        }}
+                      >
+                        {project.name}
+                      </a>
+                      {project.description && <span>{project.description}</span>}
+                    </td>
+                    <td>
+                      <span className="base-url-cell">
+                        <span className="mono">/p/{project.slug}</span>
+                        <button type="button" className="quiet small" onClick={() => copyBase(project)}>
+                          {copiedId === project.id ? "Copied" : "Copy"}
+                        </button>
+                      </span>
+                    </td>
+                    <td className="numeric">{counts[project.id]?.endpoints ?? "—"}</td>
+                    <td className="numeric">{counts[project.id]?.members ?? "—"}</td>
+                    <td>
+                      <span className={"pill role-" + (role ?? "system")}>{role ? roleLabel(role) : me.is_system_admin ? "System admin" : ""}</span>
+                    </td>
+                    <td className="row-actions">
+                      {(canManage(me, project.id) || me.is_system_admin) && (
+                        <button
+                          type="button"
+                          className="quiet"
+                          onClick={() => {
+                            void api.downloadExport(project.id, project.slug).catch((error: unknown) => {
+                              setIssue(messageOf(error));
+                            });
+                          }}
+                        >
+                          Export
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          className="text danger"
+                          onClick={() => {
+                            setConfirmSlug("");
+                            setDeleting(project);
+                          }}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <span className="sr" role="status">{copiedId === "" ? "" : "Copied base URL"}</span>
+      {creating && (
+        <Dialog title="New workspace" onClose={() => setCreating(false)}>
+          <CreateWorkspaceForm
+            origin={origin}
+            onCreated={(project) => {
+              setCreating(false);
+              onProjectCreated(project);
+            }}
+            onCancel={() => setCreating(false)}
+            importHref={projects[0] ? "/w/" + projects[0].id + "/transfer" : undefined}
+            go={go}
+          />
+        </Dialog>
+      )}
+      {deleting && (
+        <Dialog title="Delete workspace" onClose={() => setDeleting(null)}>
+          <p>
+            Delete <strong>{deleting.name}</strong>? Endpoints, files, auth profiles, and request logs in it are removed.
+          </p>
+          {(canManage(me, deleting.id) || me.is_system_admin) && (
+            <p>
+              <button
+                type="button"
+                className="quiet small"
+                onClick={() => {
+                  void api.downloadExport(deleting.id, deleting.slug).catch((error: unknown) => setIssue(messageOf(error)));
+                }}
+              >
+                Download archive first
+              </button>
+            </p>
+          )}
+          <label htmlFor="admin-confirm-workspace-slug">
+            Type <span className="mono">{deleting.slug}</span> to confirm
+            <input
+              id="admin-confirm-workspace-slug"
+              className="mono"
+              value={confirmSlug}
+              onChange={(event) => setConfirmSlug(event.target.value)}
+            />
+          </label>
+          <div className="actions">
+            <button type="button" className="quiet" autoFocus onClick={() => setDeleting(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={deleteBusy || confirmSlug !== deleting.slug}
+              onClick={() => void remove(deleting)}
+            >
+              {deleteBusy ? "Deleting…" : "Delete workspace"}
+            </button>
+          </div>
+        </Dialog>
+      )}
     </section>
   );
 }
 
+function countEndpoints(mocks: { method: string; path_template: string }[]): number {
+  const keys = new Set<string>();
+  for (const mock of mocks) {
+    keys.add(mock.method + " " + mock.path_template);
+  }
+  return keys.size;
+}
 function KeysPage({ me, projects }: { me: Me; projects: Project[] }) {
   const manageable = projects.filter((project) => canManage(me, project.id));
   const [projectId, setProjectId] = useState(manageable[0]?.id ?? "");

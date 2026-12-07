@@ -133,6 +133,15 @@ test("viewer cannot create a mock, and disabling a user ends the session", async
     assert.equal(denied.status, 403);
     const readable = await call(control, `/api/projects/${projectId}/mocks`, "GET", viewerCookie);
     assert.equal(readable.status, 200);
+    assert.equal((await call(control, `/api/projects/${projectId}/members`, "GET", viewerCookie)).status, 403);
+    assert.equal(
+      (await rawFetch(`${control}/api/projects/${projectId}/export`, { headers: { cookie: viewerCookie } })).status,
+      403,
+    );
+    assert.equal(
+      (await call(control, `/api/projects/${projectId}`, "PATCH", viewerCookie, { description: "Viewer cannot save this" })).status,
+      403,
+    );
 
     const editor = await api(control, "/api/users", "POST", {
       email: "editor@example.com",
@@ -155,6 +164,10 @@ test("viewer cannot create a mock, and disabling a user ends the session", async
       body: { ok: true },
     });
     assert.equal(created.status, 201);
+    assert.equal(
+      (await call(control, `/api/projects/${projectId}`, "PATCH", editorCookie, { description: "Editor cannot save this" })).status,
+      403,
+    );
 
     const maintainer = await api(control, "/api/users", "POST", {
       email: "admin@example.com",
@@ -170,6 +183,10 @@ test("viewer cannot create a mock, and disabling a user ends the session", async
       201,
     );
     const adminCookie = await login(control, "admin@example.com", "admin-passwordx");
+    assert.equal(
+      (await call(control, `/api/projects/${projectId}`, "PATCH", adminCookie, { description: "Admin can save this" })).status,
+      200,
+    );
     const demote = await call(control, `/api/projects/${projectId}/members/${ownerId}`, "PATCH", adminCookie, {
       role: "viewer",
     });
@@ -223,6 +240,20 @@ test("viewer cannot create a mock, and disabling a user ends the session", async
     });
     assert.equal(relogin.status, 401);
     assert.equal((await api(control, `/api/users/${ownerId}`, "PATCH", { disabled: true })).status, 400);
+
+    const secondSystemAdmin = await api(control, "/api/users", "POST", {
+      email: "system@example.com",
+      display_name: "System",
+      password: "system-passwordx",
+      is_system_admin: true,
+    });
+    assert.equal(secondSystemAdmin.status, 201);
+    const systemCookie = await login(control, "system@example.com", "system-passwordx");
+    assert.equal((await call(control, `/api/projects/${projectId}/members`, "GET", systemCookie)).status, 200);
+    assert.equal(
+      (await rawFetch(`${control}/api/projects/${projectId}/export`, { headers: { cookie: systemCookie } })).status,
+      200,
+    );
   });
 });
 
