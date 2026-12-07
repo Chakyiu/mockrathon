@@ -99,6 +99,27 @@ test.describe.serial("builder", () => {
       await expect(page.getByText("The file stays in Files.")).toBeVisible();
       const removeBinary = page.getByRole("button", { name: "Remove respond-pixel.png from response" });
       await expect(removeBinary).toHaveText("Remove from response");
+
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.locator(".save-status")).toHaveText("Saved");
+      const attached = await request.get(`${base}/respond-controls`);
+      expect(attached.headers()["content-type"]).toContain("image/png");
+      expect((await attached.body()).length).toBeGreaterThan(0);
+
+      await removeBinary.click();
+      await expect(page.getByRole("radio", { name: "None" })).toHaveAttribute("aria-checked", "true");
+      await expect(page.locator(".save-status")).toHaveText("Unsaved changes");
+      const stillAttached = await request.get(`${base}/respond-controls`);
+      expect(stillAttached.headers()["content-type"]).toContain("image/png");
+
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.locator(".save-status")).toHaveText("Saved");
+      const detached = await request.get(`${base}/respond-controls`);
+      expect(detached.headers()["content-type"] ?? "").not.toContain("image/png");
+      expect((await detached.body()).length).toBe(0);
+
+      await page.getByRole("link", { name: "Files", exact: true }).click();
+      await expect(page.getByText("respond-pixel.png")).toBeVisible();
     } finally {
       rmSync(file, { force: true });
     }

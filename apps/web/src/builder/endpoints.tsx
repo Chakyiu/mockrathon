@@ -1711,7 +1711,7 @@ function RespondPane({
             onError={setUploadError}
             onUploading={setUploading}
             onUploaded={onUploaded}
-            onRemove={() => onChange({ asset: null })}
+            onRemove={() => onChange({ asset: null, format: "none" })}
           />
         )}
         {(item.format === "json" || item.format === "xml" || item.format === "text") && (
