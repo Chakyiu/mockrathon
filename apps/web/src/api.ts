@@ -254,6 +254,10 @@ export const api = {
   deleteAsset: (projectId: string, assetId: string) =>
     send<void>(`/api/projects/${projectId}/assets/${assetId}`, { method: "DELETE" }),
   profiles: (projectId: string) => send<Profile[]>(`/api/projects/${projectId}/auth-profiles`),
+  oauthClients: (projectId: string) =>
+    send<{ id: string; project_id: string; client_id: string; redirect_uris: unknown; created_at: number }[]>(
+      `/api/projects/${projectId}/oauth-clients`,
+    ),
   createProfile: (
     projectId: string,
     body: { name: string; kind: string; mock_id?: string; config: unknown },
@@ -303,6 +307,7 @@ export const api = {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+    return filename;
   },
   auditLogs: (query: { projectId?: string; actorId?: string; action?: string; from?: number; to?: number }) => {
     const params = new URLSearchParams();

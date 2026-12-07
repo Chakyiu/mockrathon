@@ -26,5 +26,6 @@ The standalone HTML prototypes use a zero-network system font fallback stack (`S
 |---|---|
 | `visual-direction.md` | Precision Studio direction, typography, color tokens, contrast pairs, spacing, radii, elevation, controls, motion |
 | `screen-specs.md` | Shared chrome, regions, controls, copy, and resting/empty/loading/error states for every screen |
+| `multiple-auth-profiles.md` | Multi-profile Auth profiles model and web UI spec: create, list, select/open, active default, and switching states |
 | `ux-notes.md` | Syntax-highlighted editors, binary bodies, real-time inspector, import/export, keyboard and small-window contracts |
 | `information-architecture.md` | Navigation, routes, endpoint/case model, user flows, role matrix |

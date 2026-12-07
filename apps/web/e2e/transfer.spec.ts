@@ -65,14 +65,25 @@ test.describe.serial("import export audit", () => {
     const original = (await page.getByTestId("base-url").innerText()).trim();
     await page.getByRole("link", { name: "Import / export" }).click();
     await expect(page.getByRole("heading", { name: "Import OpenAPI" })).toBeVisible();
+    await expect(page.getByText("Nothing to export yet")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Import OpenAPI" })).toBeDisabled();
 
     const dir = mkdtempSync(join(tmpdir(), "mockrathon-ui-"));
     const spec = join(dir, "pets.yaml");
+    const broken = join(dir, "broken.yaml");
     writeFileSync(spec, OPENAPI);
+    writeFileSync(broken, "openapi: [broken\n");
     try {
-      await page.getByLabel("Choose OpenAPI file").setInputFiles(spec);
-      await page.getByRole("button", { name: "Import", exact: true }).click();
-      await expect(page.getByText("Created 2, skipped 0.")).toBeVisible();
+      await page.getByLabel(/Choose or drop an OpenAPI file/).setInputFiles(broken);
+      await page.getByRole("button", { name: "Import OpenAPI" }).click();
+      await expect(page.getByRole("alert")).toContainText("OpenAPI validation failed. Nothing was imported.");
+      await page.getByRole("button", { name: "Remove" }).click();
+      await expect(page.getByRole("button", { name: "Import OpenAPI" })).toBeDisabled();
+      await page.getByLabel(/Choose or drop an OpenAPI file/).setInputFiles(spec);
+      await expect(page.getByText("pets.yaml")).toBeVisible();
+      await page.getByRole("button", { name: "Import OpenAPI" }).click();
+      await expect(page.getByText("Import complete — 2 created, 0 skipped")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Import OpenAPI" })).toBeEnabled();
       await expect(page.getByText("It is not applied.")).toBeVisible();
       await page.getByRole("button", { name: "Open endpoints" }).click();
       await expect(page.getByText("/pets/:petId")).toBeVisible();
@@ -85,11 +96,14 @@ test.describe.serial("import export audit", () => {
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download workspace JSON" }).click();
     const download = await downloadPromise;
+    await expect(page.getByText("download started")).toBeVisible();
     const packed = join(tmpdir(), download.suggestedFilename());
     await download.saveAs(packed);
     try {
-      await page.getByLabel("Choose workspace file").setInputFiles(packed);
+      await page.getByLabel(/Choose or drop a workspace export/).setInputFiles(packed);
       await page.getByRole("button", { name: "Import workspace" }).click();
+      await expect(page.getByRole("button", { name: "Open new workspace" })).toBeVisible();
+      await page.getByRole("button", { name: "Open new workspace" }).click();
       await expect(page.getByRole("button", { name: "New endpoint" })).toBeVisible();
     } finally {
       rmSync(packed, { force: true });
@@ -133,6 +147,8 @@ test.describe.serial("import export audit", () => {
     await page.getByRole("link", { name: "Import / export" }).click();
     await expect(page.getByRole("heading", { name: "Import OpenAPI" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Import workspace" })).toBeVisible();
+    const importBox = await page.getByRole("button", { name: "Import OpenAPI" }).boundingBox();
+    expect(importBox?.height).toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(() => {
       const main = document.querySelector("main");
       return main !== null && main.scrollWidth <= main.clientWidth + 1;
