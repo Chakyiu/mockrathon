@@ -143,11 +143,11 @@ Purpose: see what hit this workspace and why that response was chosen.
 
 ## Auth profiles
 
-Purpose: configure reusable workspace-default auth so endpoints can inherit it.
+Purpose: configure reusable workspace auth profiles so endpoints can inherit the active workspace default.
 
-Narrow page header (`Auth profiles` + **Save** / **Saved** button) with help “One workspace default. Endpoints inherit it unless a case sets its own auth.” followed by a white bordered form card containing profile Name and the same Auth mode fields used in the editor.
+The multi-profile screen is specified in `multiple-auth-profiles.md`: a master-detail list and editor covering create, list, select/open, active default, and switching. Profile kinds and mode-specific fields remain the same Auth fields used in the editor.
 
-Empty: “No auth profiles. Endpoints can still set their own auth.”
+Empty: “No auth profiles yet. Create one when several mock credential sets need to be reused or switched.”
 
 ## Files
 
