@@ -119,7 +119,7 @@ export function App() {
     });
   }
 
-  function remember(project: Project): void {
+  function remember(project: Project, open = true): void {
     store(project);
     setMe((current) => {
       if (current === null || current === undefined) {
@@ -134,7 +134,9 @@ export function App() {
       };
     });
     setCreating(false);
-    go(`/w/${project.id}/endpoints`);
+    if (open) {
+      go(`/w/${project.id}/endpoints`);
+    }
   }
 
   if (loadError !== "") {
@@ -241,7 +243,8 @@ export function App() {
             project={project}
             me={me}
             onOpenEndpoints={() => go(`/w/${project.id}/endpoints`)}
-            onImported={remember}
+            onImported={(imported) => remember(imported, false)}
+            onOpenImported={(imported) => go(`/w/${imported.id}/endpoints`)}
           />
         ) : (
           <EndpointsPage
