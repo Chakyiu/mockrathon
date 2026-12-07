@@ -43,7 +43,7 @@ Left navigation, top to bottom. One current item.
 |---|---|
 | Endpoints | List and editor. Default landing after sign-in. |
 | Inspector | Traffic for this workspace. |
-| Auth profiles | Reusable auth definitions. Endpoints can inherit one. |
+| Auth profiles | Reusable auth definitions. One active profile is the workspace default; endpoints can inherit it. |
 | Files | Binary bodies stored for this workspace. |
 | Import / export | OpenAPI in, workspace JSON out. |
 | Workspace | Name, default auth profile, disable workspace. |
