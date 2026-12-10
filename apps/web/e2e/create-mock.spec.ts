@@ -102,17 +102,44 @@ test.describe.serial("builder", () => {
     await expect(page.locator(".overview-danger")).toContainText("has no delete action");
   });
 
-  test("uploads a png and shows a preview", async ({ page }) => {
+  test("uploads, searches, replaces, and deletes a file", async ({ page }) => {
     await openBuilder(page);
     await page.getByRole("link", { name: "Files", exact: true }).click();
-    const file = join(fileURLToPath(new URL(".", import.meta.url)), "pixel.png");
+    const directory = fileURLToPath(new URL(".", import.meta.url));
+    const file = join(directory, "pixel.png");
+    const replacement = join(directory, "replacement.png");
     writeFileSync(file, png);
+    writeFileSync(replacement, png);
     try {
+      await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
+      await expect(page.getByText("No files yet")).toBeVisible();
       await page.getByLabel("Upload file").setInputFiles(file);
-      await expect(page.getByText("pixel.png")).toBeVisible();
-      await expect(page.getByRole("img", { name: "pixel.png" })).toBeVisible();
+      await expect(page.getByText("pixel.png uploaded. It is ready to use in a binary response.")).toBeVisible();
+      await expect(page.getByText("pixel.png", { exact: true })).toBeVisible();
+      await expect(page.getByText("image/png")).toBeVisible();
+      await expect(page.getByText("Not used").first()).toBeVisible();
+
+      await page.getByLabel("Search files").fill("missing");
+      await expect(page.getByText("No matching files")).toBeVisible();
+      await page.getByLabel("Search files").fill("");
+
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "Replace", exact: true }).click();
+      await (await chooser).setFiles(replacement);
+      await expect(page.getByText("Replacement ready. Endpoint references still point at this file entry.")).toBeVisible();
+      await expect(page.getByText("replacement.png", { exact: true })).toBeVisible();
+      await expect(page.getByText("pixel.png", { exact: true })).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Delete file" })).toContainText(
+        "This file is not currently used by an endpoint.",
+      );
+      await page.getByRole("dialog", { name: "Delete file" }).getByRole("button", { name: "Delete file" }).click();
+      await expect(page.getByText("replacement.png deleted.")).toBeVisible();
+      await expect(page.getByText("No files yet")).toBeVisible();
     } finally {
       rmSync(file, { force: true });
+      rmSync(replacement, { force: true });
     }
   });
 
