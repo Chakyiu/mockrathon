@@ -263,6 +263,29 @@ test("integration: a binary response is byte-identical to the uploaded file", as
     assert.equal(served.headers.get("x-mockrathon-mock-id"), mock.json.id);
     assert.match(served.headers.get("content-type") ?? "", /^application\/octet-stream/);
     assert.ok(Buffer.from(await served.arrayBuffer()).equals(bytes));
+
+    const replacementBytes = Buffer.from([9, 8, 7, 6, 5]);
+    const replacement = new FormData();
+    replacement.append(
+      "file",
+      new Blob([new Uint8Array(replacementBytes)], { type: "application/octet-stream" }),
+      "replacement.bin",
+    );
+    const replaced = await fetch(`${control}/api/projects/${projectId}/assets/${assetId}`, {
+      method: "PUT",
+      body: replacement,
+    });
+    assert.equal(replaced.status, 200);
+    const replacedJson = (await replaced.json()) as Record<string, unknown>;
+    assert.equal(replacedJson.id, assetId);
+    assert.equal(replacedJson.filename, "replacement.bin");
+    assert.equal(replacedJson.byte_size, replacementBytes.length);
+    assert.equal(replacedJson.sha256, createHash("sha256").update(replacementBytes).digest("hex"));
+
+    const servedReplacement = await fetch(`${ingress}/p/shop/files/replacement.bin`);
+    assert.equal(servedReplacement.status, 200);
+    assert.equal(servedReplacement.headers.get("x-mockrathon-mock-id"), mock.json.id);
+    assert.ok(Buffer.from(await servedReplacement.arrayBuffer()).equals(replacementBytes));
   });
 });
 

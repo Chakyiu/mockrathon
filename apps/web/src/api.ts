@@ -251,6 +251,11 @@ export const api = {
     body.append("file", file);
     return send<AssetRef>(`/api/projects/${projectId}/assets`, { method: "POST", body });
   },
+  replaceAsset: (projectId: string, assetId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return send<AssetRef>(`/api/projects/${projectId}/assets/${assetId}`, { method: "PUT", body });
+  },
   deleteAsset: (projectId: string, assetId: string) =>
     send<void>(`/api/projects/${projectId}/assets/${assetId}`, { method: "DELETE" }),
   profiles: (projectId: string) => send<Profile[]>(`/api/projects/${projectId}/auth-profiles`),

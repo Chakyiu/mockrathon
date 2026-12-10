@@ -21,6 +21,7 @@ export type AssetRef = {
   filename: string;
   content_type: string;
   byte_size: number;
+  created_at: number;
 };
 
 export type AuthState = {
