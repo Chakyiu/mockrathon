@@ -29,6 +29,190 @@ function NavIcon({ id }: { id: (typeof NAV)[number][0] }) {
   );
 }
 
+function WorkspaceSwitcher({
+  project,
+  projects,
+  me,
+  onSwitch,
+  onCreate,
+  go,
+}: {
+  project: Project;
+  projects: Project[];
+  me: Me;
+  onSwitch: (id: string) => void;
+  onCreate: () => void;
+  go: (href: string) => void;
+}) {
+  const leave = useLeave();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const role = me.memberships.find((item) => item.project_id === project.id)?.role;
+  const canAdmin = me.is_system_admin || me.memberships.some((item) => item.role === "owner" || item.role === "admin");
+  const directoryHref = canAdmin ? "/admin/workspaces" : "/w/" + project.id + "/settings";
+  const directoryLabel = canAdmin ? "All workspaces" : "Workspace settings";
+  const needle = query.trim().toLowerCase();
+  const filtered = projects.filter((item) =>
+    needle === "" || item.name.toLowerCase().includes(needle) || item.slug.toLowerCase().includes(needle),
+  );
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onPointerDown = (event: globalThis.MouseEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const active = wrapRef.current?.querySelector<HTMLButtonElement>(".workspace-option.keyboard");
+      const focused = document.activeElement;
+      const focusIsOption = focused instanceof HTMLButtonElement && focused.classList.contains("workspace-option");
+      if ((projects.length < 5 && focused === triggerRef.current) || focusIsOption) {
+        active?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, activeIndex, projects.length]);
+
+  function close(restoreFocus = false): void {
+    setOpen(false);
+    setQuery("");
+    if (restoreFocus) {
+      triggerRef.current?.focus();
+    }
+  }
+
+  function choose(id: string): void {
+    close();
+    if (id !== project.id) {
+      leave(() => onSwitch(id));
+    }
+  }
+
+  function onPopoverKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close(true);
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Enter") {
+      return;
+    }
+    if (event.key === "Enter" && event.target instanceof HTMLButtonElement && !event.target.classList.contains("workspace-option")) {
+      return;
+    }
+    event.preventDefault();
+    if (event.key === "Enter") {
+      const item = filtered[activeIndex];
+      if (item !== undefined) {
+        choose(item.id);
+      }
+      return;
+    }
+    if (filtered.length === 0) {
+      return;
+    }
+    const delta = event.key === "ArrowDown" ? 1 : -1;
+    setActiveIndex((current) => (current + delta + filtered.length) % filtered.length);
+  }
+
+  return (
+    <div className="workspace-switcher" ref={wrapRef}>
+      <button
+        type="button"
+        ref={triggerRef}
+        className="workspace-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((current) => !current);
+          setActiveIndex(Math.max(0, projects.findIndex((item) => item.id === project.id)));
+        }}
+      >
+        <span className="workspace-trigger-name">{project.name}</span>
+        {(role !== undefined || me.is_system_admin) && (
+          <span className={"pill role-" + (role ?? "system")}>{role ? roleLabel(role) : "System admin"}</span>
+        )}
+        <span className="chevron" aria-hidden="true">⌄</span>
+      </button>
+      {open && (
+        <div className="workspace-popover" onKeyDown={onPopoverKeyDown}>
+          {projects.length >= 5 && (
+            <input
+              aria-label="Filter workspaces"
+              placeholder="Filter workspaces…"
+              autoFocus
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActiveIndex(0);
+              }}
+            />
+          )}
+          <div className="workspace-options" role="listbox" aria-label="Workspaces">
+            {filtered.map((item, index) => {
+              const itemRole = me.memberships.find((member) => member.project_id === item.id)?.role;
+              return (
+                <button
+                  type="button"
+                  key={item.id}
+                  role="option"
+                  aria-selected={item.id === project.id}
+                  className={"workspace-option" + (item.id === project.id ? " active" : "") + (index === activeIndex ? " keyboard" : "")}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => choose(item.id)}
+                >
+                  <span className="workspace-option-main">
+                    <span className="workspace-option-name">{item.name}</span>
+                    <span className="workspace-option-meta mono">/p/{item.slug}</span>
+                  </span>
+                  {(itemRole !== undefined || me.is_system_admin) && (
+                    <span className={"pill role-" + (itemRole ?? "system")}>{itemRole ? roleLabel(itemRole) : "System admin"}</span>
+                  )}
+                </button>
+              );
+            })}
+            {filtered.length === 0 && <p className="workspace-empty">No workspace matches that filter.</p>}
+          </div>
+          <div className="workspace-popover-footer">
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                leave(onCreate);
+              }}
+            >
+              + New workspace
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                leave(() => go(directoryHref));
+              }}
+            >
+              {directoryLabel}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Shell({
   project,
   projects,
@@ -132,28 +316,14 @@ export function Shell({
           </span>
           Mockrathon
         </a>
-        <div className="workspace">
-          <select
-            aria-label="Workspace"
-            value={project.id}
-            onChange={(event) => {
-              const id = event.target.value;
-              event.target.value = project.id;
-              if (id !== project.id) {
-                leave(() => onSwitch(id));
-              }
-            }}
-          >
-            {projects.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          <button type="button" aria-label="New workspace" onClick={() => leave(onCreate)}>
-            New
-          </button>
-        </div>
+        <WorkspaceSwitcher
+          project={project}
+          projects={projects}
+          me={me}
+          onSwitch={onSwitch}
+          onCreate={onCreate}
+          go={go}
+        />
         <div className="url">
           <span className="mono" data-testid="base-url">
             {base}

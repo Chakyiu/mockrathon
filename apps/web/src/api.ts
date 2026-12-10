@@ -18,6 +18,9 @@ export type Project = {
   name: string;
   slug: string;
   description: string | null;
+  settings: Record<string, unknown>;
+  created_at: number;
+  updated_at: number;
 };
 
 export type Role = "owner" | "admin" | "editor" | "viewer";
@@ -70,7 +73,7 @@ export type InstallSettings = {
   max_asset_bytes: number;
 };
 
-export type Runtime = { ingress_origin: string };
+export type Runtime = { ingress_origin: string; install_settings: InstallSettings };
 
 export type TestRequestInput = {
   method: string;
@@ -203,7 +206,7 @@ export const api = {
   projects: () => send<Project[]>("/api/projects"),
   createProject: (body: { name: string; slug: string; description?: string | null }) =>
     send<Project>("/api/projects", { method: "POST", body: JSON.stringify(body) }),
-  updateProject: (id: string, body: { name?: string; slug?: string; description?: string | null }) =>
+  updateProject: (id: string, body: { name?: string; slug?: string; description?: string | null; settings?: Record<string, unknown> }) =>
     send<Project>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   mocks: (projectId: string) => send<ServerMock[]>(`/api/projects/${projectId}/mocks`),
   requestLogs: (projectId: string, cursor?: string) => {
