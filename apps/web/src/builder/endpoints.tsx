@@ -661,7 +661,9 @@ export function EndpointsPage({
               </div>
               {!readOnly && (
                 <details className="more" onKeyDown={closeDetails}>
-                  <summary className="quiet">More</summary>
+                  <summary className="quiet" aria-haspopup="menu">
+                    More actions <span className="chevron" aria-hidden="true">▾</span>
+                  </summary>
                   <div className="menu">
                     <button type="button" onClick={(event) => { shutDetails(event); duplicate(); }}>
                       Duplicate
@@ -696,15 +698,19 @@ export function EndpointsPage({
               )}
               {!readOnly && (
                 <div className="save-slot">
-                  <p className={dirty ? "unsaved" : "unsaved is-hidden"}>Unsaved changes</p>
-                  <button
-                    type="button"
-                    className={showCopper ? "save primary" : "save"}
-                    disabled={saving || (!dirty && banner === "")}
-                    onClick={() => void save()}
-                  >
-                    {saving ? "Saving…" : banner !== "" ? "Retry" : dirty ? "Save" : "Saved"}
-                  </button>
+                  <p className={dirty || banner !== "" ? "save-status unsaved" : "save-status saved"} role="status">
+                    {dirty || banner !== "" ? "Unsaved changes" : "Saved"}
+                  </p>
+                  {showCopper && (
+                    <button
+                      type="button"
+                      className="save primary"
+                      disabled={saving}
+                      onClick={() => void save()}
+                    >
+                      {saving ? "Saving…" : banner !== "" ? "Retry" : "Save"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1535,12 +1541,40 @@ function RespondPane({
 }) {
   const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState("");
+  const headersRef = useRef<HTMLFieldSetElement>(null);
+  const addHeaderRef = useRef<HTMLButtonElement>(null);
   const status =
     item.format === "json"
       ? (jsonIssue(item.bodyText) ?? "Valid JSON")
       : item.format === "xml"
         ? (xmlIssue(item.bodyText) ?? "Valid XML")
         : "";
+  function focusHeaderName(index: number): void {
+    requestAnimationFrame(() => {
+      headersRef.current?.querySelector<HTMLInputElement>(`[data-header-name="${index}"]`)?.focus();
+    });
+  }
+
+  function addHeader(): void {
+    const nextIndex = item.responseHeaders.length;
+    onChange({ responseHeaders: [...item.responseHeaders, { name: "", value: "" }] });
+    focusHeaderName(nextIndex);
+  }
+
+  function removeHeader(index: number): void {
+    const remaining = item.responseHeaders.length - 1;
+    onChange({ responseHeaders: item.responseHeaders.filter((_, row) => row !== index) });
+    requestAnimationFrame(() => {
+      if (remaining === 0) {
+        addHeaderRef.current?.focus();
+        return;
+      }
+      headersRef.current
+        ?.querySelector<HTMLInputElement>(`[data-header-name="${Math.min(index, remaining - 1)}"]`)
+        ?.focus();
+    });
+  }
+
   function chooseFormat(format: Format): void {
     if (format === "script") {
       onFocusScript();
@@ -1603,11 +1637,12 @@ function RespondPane({
             <option key={code} value={code} />
           ))}
         </datalist>
-        <fieldset className="headers" role="group">
+        <fieldset className="headers" role="group" ref={headersRef}>
           <legend>Headers</legend>
           {item.responseHeaders.map((header, index) => (
             <div key={index} className="hrow">
               <input
+                data-header-name={index}
                 aria-label="Header name"
                 value={header.name}
                 onChange={(event) =>
@@ -1616,10 +1651,11 @@ function RespondPane({
               />
               <button
                 type="button"
-                aria-label="Remove header"
-                onClick={() => onChange({ responseHeaders: item.responseHeaders.filter((_, row) => row !== index) })}
+                className="text danger remove-header"
+                aria-label={header.name.trim() ? `Remove ${header.name.trim()} header` : "Remove header"}
+                onClick={() => removeHeader(index)}
               >
-                Remove
+                Remove header
               </button>
               <input
                 className="mono h-value"
@@ -1635,7 +1671,9 @@ function RespondPane({
           ))}
           <button
             type="button"
-            onClick={() => onChange({ responseHeaders: [...item.responseHeaders, { name: "", value: "" }] })}
+            className="add-header"
+            ref={addHeaderRef}
+            onClick={addHeader}
           >
             Add header
           </button>
@@ -1673,7 +1711,7 @@ function RespondPane({
             onError={setUploadError}
             onUploading={setUploading}
             onUploaded={onUploaded}
-            onRemove={() => onChange({ asset: null })}
+            onRemove={() => onChange({ asset: null, format: "none" })}
           />
         )}
         {(item.format === "json" || item.format === "xml" || item.format === "text") && (
@@ -1775,10 +1813,16 @@ function BinaryBody({
             <a className="quiet button" href={`/api/projects/${projectId}/assets/${item.asset.id}?download=1`}>
               Download
             </a>
-            <button type="button" className="quiet" onClick={onRemove}>
-              Remove
+            <button
+              type="button"
+              className="quiet"
+              aria-label={`Remove ${item.asset.filename} from response`}
+              onClick={onRemove}
+            >
+              Remove from response
             </button>
           </div>
+          <p className="help">The file stays in Files.</p>
         </div>
       )}
       <label className="quiet button">

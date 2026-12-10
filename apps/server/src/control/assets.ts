@@ -9,6 +9,7 @@ import {
   insertAsset,
   listAssets,
   listAssetUsers,
+  updateAsset,
   type AppDatabase,
 } from "@mockrathon/db";
 import { loadInstallSettings } from "./install-settings.js";
@@ -82,6 +83,62 @@ export function registerAssetRoutes(
       } catch (error) {
         await rm(temporary, { force: true }).catch(() => undefined);
         await rm(destination, { force: true }).catch(() => undefined);
+        throw error;
+      }
+    },
+  );
+
+  app.put<{ Params: { projectId: string; assetId: string } }>(
+    "/api/projects/:projectId/assets/:assetId",
+    async (request, reply) => {
+      const projectId = parseUuid(request.params.projectId);
+      const assetId = parseUuid(request.params.assetId);
+      if (projectId === undefined || assetId === undefined) {
+        return missing(reply);
+      }
+      const asset = await getAsset(db.orm, projectId, assetId);
+      if (asset === undefined) {
+        return missing(reply);
+      }
+      if (!request.isMultipart()) {
+        return invalid(reply, "expected multipart upload");
+      }
+      let file: Awaited<ReturnType<typeof request.file>>;
+      try {
+        file = await request.file();
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        if (code === "FST_REQ_FILE_TOO_LARGE" || code === "FST_FILES_LIMIT") {
+          return reply.code(413).send({ error: "asset_too_large" });
+        }
+        throw error;
+      }
+      if (file === undefined) {
+        return invalid(reply, "file is required");
+      }
+      const bytes = await file.toBuffer();
+      const cap = (await loadInstallSettings(db)).max_asset_bytes;
+      if (file.file.truncated || bytes.length > cap) {
+        return reply.code(413).send({ error: "asset_too_large" });
+      }
+      const destination = assetFile(dataDir, projectId, assetId);
+      const temporary = `${destination}.part`;
+      await mkdir(path.dirname(destination), { recursive: true });
+      try {
+        await writeFile(temporary, bytes);
+        await rename(temporary, destination);
+        const row = await updateAsset(db.orm, projectId, assetId, {
+          filename: safeFilename(file.filename),
+          content_type: safeContentType(file.mimetype),
+          byte_size: bytes.length,
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        });
+        if (row === undefined) {
+          return missing(reply);
+        }
+        return toAsset(row);
+      } catch (error) {
+        await rm(temporary, { force: true }).catch(() => undefined);
         throw error;
       }
     },

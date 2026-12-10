@@ -102,6 +102,7 @@ export {
   listMatchCandidates,
   listMocks,
   listProjects,
+  updateAsset,
   updateFolder,
   updateMock,
   updateProject,

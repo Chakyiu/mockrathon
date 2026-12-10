@@ -99,6 +99,24 @@ export function listAssetUsers(
     .execute();
 }
 
+export async function updateAsset(
+  db: Kysely<Schema>,
+  projectId: string,
+  id: string,
+  patch: Partial<Omit<AssetsTable, "id" | "project_id" | "created_at">>,
+): Promise<AssetsTable | undefined> {
+  const result = await db
+    .updateTable("assets")
+    .set(patch)
+    .where("project_id", "=", projectId)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (result.numUpdatedRows === 0n) {
+    return undefined;
+  }
+  return getAsset(db, projectId, id);
+}
+
 export async function deleteAsset(
   db: Kysely<Schema>,
   projectId: string,
