@@ -3784,14 +3784,14 @@ table.traffic tbody tr.flash {
   font-family: var(--ui);
 }
 
-.row-actions {
+.files-page .row-actions {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
   white-space: nowrap;
 }
 
-.row-actions button {
+.files-page .row-actions button {
   min-height: 30px;
   height: 30px;
   padding: 0 9px;
@@ -4118,7 +4118,7 @@ table.traffic tbody tr.flash {
     margin: 0 0 10px 49px;
   }
 
-  .row-actions {
+  .files-page .row-actions {
     justify-content: flex-start;
     margin-left: 49px;
   }
@@ -4155,7 +4155,7 @@ table.traffic tbody tr.flash {
     min-height: 44px;
   }
 
-  .row-actions button {
+  .files-page .row-actions button {
     min-height: 36px;
   }
 
@@ -4164,10 +4164,10 @@ table.traffic tbody tr.flash {
     height: 38px;
   }
 
-  .type-cell,
-  .size-cell,
-  .usage-cell,
-  .row-actions {
+  .files-page .type-cell,
+  .files-page .size-cell,
+  .files-page .usage-cell,
+  .files-page .row-actions {
     margin-left: 45px;
   }
 }
