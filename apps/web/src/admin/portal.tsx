@@ -10,6 +10,7 @@ import {
   type Role,
 } from "../api";
 import { Dialog } from "../dialog";
+import { ThemePicker } from "../theme-picker";
 import { CreateWorkspaceForm } from "../workspace-form";
 import { AuditPage } from "./audit";
 import { OverviewPage } from "./overview";
@@ -94,6 +95,7 @@ export function AdminPortal({
         >
           Back to {projects[0]?.name ?? "workspace"}
         </a>
+        <ThemePicker />
         <details className="account">
           <summary>
             <span className="avatar" aria-hidden="true">{initialsOf(me.display_name)}</span>

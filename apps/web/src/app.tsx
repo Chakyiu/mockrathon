@@ -12,6 +12,7 @@ import { Dialog } from "./dialog";
 import { LeaveProvider } from "./leave";
 import { CreateWorkspaceForm } from "./workspace-form";
 import { TABS, type Tab } from "./model";
+import { GateScreen } from "./theme-picker";
 
 type Route =
   | { kind: "admin"; section: string }
@@ -154,33 +155,39 @@ export function App() {
 
   if (loadError !== "") {
     return (
-      <main className="gate">
-        <h1>Mockrathon</h1>
-        <p className="issue" role="alert">
-          {loadError}
-        </p>
-        <button type="button" className="primary" onClick={() => location.reload()}>
-          Retry
-        </button>
-      </main>
+      <GateScreen>
+        <main className="gate">
+          <h1>Mockrathon</h1>
+          <p className="issue" role="alert">
+            {loadError}
+          </p>
+          <button type="button" className="primary" onClick={() => location.reload()}>
+            Retry
+          </button>
+        </main>
+      </GateScreen>
     );
   }
   if (me === undefined || projects === null) {
     return (
-      <main className="gate">
-        <h1>Mockrathon</h1>
-        <p>Loading…</p>
-      </main>
+      <GateScreen>
+        <main className="gate">
+          <h1>Mockrathon</h1>
+          <p>Loading…</p>
+        </main>
+      </GateScreen>
     );
   }
   if (me === null) {
     return (
-      <Gate
-        setup={setupRequired}
-        onReady={() => {
-          refresh();
-        }}
-      />
+      <GateScreen>
+        <Gate
+          setup={setupRequired}
+          onReady={() => {
+            refresh();
+          }}
+        />
+      </GateScreen>
     );
   }
   if (route.kind === "admin") {
@@ -200,32 +207,38 @@ export function App() {
   if (route.projectId === undefined) {
     if (projects.length === 0) {
       return (
-        <main className="gate">
-          <h1>Mockrathon</h1>
-          <CreateWorkspaceForm origin={origin} onCreated={remember} />
-        </main>
+        <GateScreen>
+          <main className="gate">
+            <h1>Mockrathon</h1>
+            <CreateWorkspaceForm origin={origin} onCreated={remember} />
+          </main>
+        </GateScreen>
       );
     }
     return (
-      <main className="gate">
-        <h1>Mockrathon</h1>
-        <p>Loading…</p>
-      </main>
+      <GateScreen>
+        <main className="gate">
+          <h1>Mockrathon</h1>
+          <p>Loading…</p>
+        </main>
+      </GateScreen>
     );
   }
 
   const project = projects.find((item) => item.id === route.projectId);
   if (project === undefined) {
     return (
-      <main className="gate">
-        <h1>Mockrathon</h1>
-        <p>That workspace is gone.</p>
-        {projects[0] && (
-          <button type="button" className="primary" onClick={() => go(`/w/${projects[0].id}/endpoints`)}>
-            Open {projects[0].name}
-          </button>
-        )}
-      </main>
+      <GateScreen>
+        <main className="gate">
+          <h1>Mockrathon</h1>
+          <p>That workspace is gone.</p>
+          {projects[0] && (
+            <button type="button" className="primary" onClick={() => go(`/w/${projects[0].id}/endpoints`)}>
+              Open {projects[0].name}
+            </button>
+          )}
+        </main>
+      </GateScreen>
     );
   }
 

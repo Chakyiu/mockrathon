@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { api, type Me, type Project } from "../api";
 import { roleLabel } from "../admin/portal";
 import { useLeave } from "../leave";
+import { ThemePicker } from "../theme-picker";
 
 const NAV = [
   ["endpoints", "Endpoints"],
@@ -346,6 +347,7 @@ export function Shell({
           <i aria-hidden="true" />
           {liveCount === null ? "Live" : `Live · ${liveCount}`}
         </a>
+        <ThemePicker />
         <details className="account" onKeyDown={closeAccount}>
           <summary>
             <span className="avatar" aria-hidden="true">{initials}</span>
