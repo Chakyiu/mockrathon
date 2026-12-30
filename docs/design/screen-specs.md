@@ -11,9 +11,10 @@ Shared chrome is specified once, then each screen specifies what changes. Visual
 2. Workspace switcher segmented group: workspace dropdown (“Northwind Billing”) joined with compact **New** button.
 3. Base URL pill (`http://127.0.0.1:4010/p/northwind-billing` in mono) with inline **Copy** action that briefly confirms “Copied”.
 4. Right-aligned live status pill (**Live · 12** in emerald tint with pulsing dot) linking to the Inspector.
-5. Account menu button showing subtle initials badge + name (“Local owner”) and chevron; menu reveals role, **Admin** (when permitted), and **Sign out**.
+5. Theme control: a radiogroup labeled Theme with Light, Dark, and System. System has the title Follows this computer.
+6. Account menu button showing subtle initials badge + name (“Local owner”) and chevron; menu reveals role, **Admin** (when permitted), and **Sign out**.
 
-**Left nav (`204px`, `--canvas` with right hairline).** Six items with 16px line icons: Endpoints (current on the editor), Inspector, Auth profiles, Files, Import / export, Workspace. Active item elevates to a white surface pill with hairline border, subtle shadow, and cobalt icon.
+**Left nav (`204px`, `--canvas` with right hairline).** Six items with 16px line icons: Endpoints (current on the editor), Inspector, Auth profiles, Files, Import / export, Workspace. Active item elevates to a `--surface` pill with hairline border, subtle shadow, and cobalt icon. In Dark, that active pill uses the Dark `--surface` token.
 
 **Read-only note.** Viewer role renders a quiet top strip below the header: “Viewer access. You can look and send a test. Saving is turned off.”
 
@@ -173,7 +174,7 @@ Quiet hairline-separated danger section below when disabling or archiving is sho
 
 ## First run and sign-in
 
-Centered `380px` white card (`12px` radius, hairline border, subtle elevation) on the `--canvas` background, headed by the Mockrathon emblem and wordmark. No marketing panel beside the form.
+Centered `380px` card (`12px` radius, hairline border, subtle elevation) on the `--canvas` background, headed by the Mockrathon emblem and wordmark. No marketing panel beside the form. Sign-in and setup show the Theme control on the canvas.
 
 First run fields, in order: Name, Email, Password (“At least 12 characters.”), Confirm password, Workspace name (default “Local”). Primary **Create install**.
 
@@ -187,9 +188,9 @@ Sign-in: Email, Password, primary **Sign in**. Error: “Email or password does 
 
 ## Admin chrome
 
-**Header (`54px`, `--surface`).** Mockrathon mark, subtle neutral **Admin** pill badge, right-aligned **Back to Northwind Billing** link, and Account menu.
+**Header (`54px`, `--surface`).** Mockrathon mark, subtle neutral **Admin** pill badge, right-aligned **Back to Northwind Billing** link, Theme control (radiogroup labeled Theme with Light, Dark, and System), and Account menu. Theme sits before the account menu.
 
-**Left nav (`204px`, `--canvas`).** Seven items with 16px line icons: Overview, People, Roles, Workspaces, Management keys, Audit log, Settings.
+**Left nav (`204px`, `--canvas`).** Seven items with 16px line icons: Overview, People, Roles, Workspaces, Management keys, Audit log, Settings. Active item elevates to `--surface`. In Dark, that active pill uses the Dark `--surface` token.
 
 **Content canvas.** `--canvas` backdrop with a centered column (`max-width: 1040px`, `28px 32px` padding). Every data table, metric card, and settings form sits inside a crisp `--surface` card (`10px` radius, `1px solid var(--line)`).
 

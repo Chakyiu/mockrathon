@@ -10,6 +10,8 @@ Phase 1 technical plan: [docs/phase-1-architecture.md](docs/phase-1-architecture
 
 Phase 1 UI direction for the Mock Builder and Admin Portal: [docs/design/README.md](docs/design/README.md). Open the HTML prototypes in `docs/design/prototypes/` in a browser.
 
+Appearance is Light, Dark, or System. Default is Light.
+
 ## Run
 
 ```bash

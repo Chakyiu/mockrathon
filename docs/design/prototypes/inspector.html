@@ -3,8 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  (function () {
+    var pref = "light";
+    try {
+      var stored = localStorage.getItem("mockrathon:theme");
+      if (stored === "light" || stored === "dark" || stored === "system") {
+        pref = stored;
+      }
+    } catch (error) {}
+    var resolved = pref === "dark" ? "dark" : "light";
+    if (pref === "system") {
+      try {
+        resolved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      } catch (error) {
+        resolved = "light";
+      }
+    }
+    var root = document.documentElement;
+    root.setAttribute("data-theme", resolved);
+    root.setAttribute("data-theme-pref", pref);
+    root.style.colorScheme = resolved;
+  })();
+</script>
 <title>Mockrathon — Inspector</title>
 <style>
+  html { background: #f5f7fa; }
+  html[data-theme='dark'] { background: #1c2330; }
   :root {
     --canvas: #F5F7FA;
     --surface: #FFFFFF;
@@ -59,6 +84,52 @@
 
     --sans: "Plus Jakarta Sans", "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
     --mono: "JetBrains Mono", "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
+  }
+
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --canvas: #1c2330;
+    --surface: #252d3d;
+    --subtle: #2e3748;
+    --hover: #384356;
+    --ink: #e8edf5;
+    --muted: #b0baca;
+    --subtle-text: #9aa6b8;
+    --line: #3a4558;
+    --line-strong: #4a5870;
+    --accent: #7ba0ff;
+    --accent-hover: #93b4ff;
+    --accent-soft: #243456;
+    --accent-line: #4a6bb0;
+    --on-accent: #0b1220;
+    --success: #5ee0b0;
+    --success-dot: #10b981;
+    --success-soft: #1a3a2e;
+    --success-line: #2f7a5c;
+    --warning: #f0c36a;
+    --warning-dot: #d97706;
+    --warning-soft: #3f3218;
+    --warning-line: #8a6a28;
+    --violet: #c4a5ff;
+    --violet-soft: #32284a;
+    --violet-line: #6b549e;
+    --danger: #f4a0a6;
+    --danger-dot: #fb7185;
+    --danger-soft: #3f2228;
+    --danger-line: #8a4450;
+    --neutral-badge: #c5cedb;
+    --neutral-badge-line: #4a5870;
+    --well: #0f131c;
+    --well-bar: #161b27;
+    --well-line: #3d4a60;
+    --well-text: #e5eaf4;
+    --well-muted: #8b97ae;
+    --well-key: #93b4ff;
+    --well-string: #7dd3a8;
+    --well-number: #f5b971;
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 10px 24px -6px rgba(0, 0, 0, 0.45), 0 2px 6px -1px rgba(0, 0, 0, 0.30);
+    --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
   }
 
   * { box-sizing: border-box; }
@@ -172,6 +243,26 @@
   @keyframes pulse {
     0%, 100% { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18); }
     50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.30); }
+  }
+
+  .theme-picker {
+    display: inline-flex; align-items: center; gap: 8px; flex: none;
+  }
+  .theme-picker-label {
+    color: var(--muted); font-size: 12px; font-weight: 600;
+  }
+  .theme-options {
+    display: inline-flex; align-items: stretch; padding: 2px; gap: 2px;
+    border: 1px solid var(--line-strong); border-radius: 6px; background: var(--subtle);
+  }
+  .theme-options button {
+    min-height: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 4px;
+    background: transparent; box-shadow: none; color: var(--muted);
+    font-size: 12px; font-weight: 500;
+  }
+  .theme-options button:hover { background: var(--hover); color: var(--ink); }
+  .theme-options button[aria-checked="true"] {
+    background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs); font-weight: 600;
   }
 
   .account-link {
@@ -444,6 +535,15 @@
       <span class="live-dot" aria-hidden="true"></span>
       <span id="live-text">Live · 12</span>
     </span>
+
+    <div class="theme-picker">
+      <span class="theme-picker-label">Theme</span>
+      <div class="theme-options" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" data-theme-option="light" aria-checked="true" tabindex="0">Light</button>
+        <button type="button" role="radio" data-theme-option="dark" aria-checked="false" tabindex="-1">Dark</button>
+        <button type="button" role="radio" data-theme-option="system" aria-checked="false" tabindex="-1" title="Follows this computer.">System</button>
+      </div>
+    </div>
 
     <a class="account-link" href="admin.html">
       <span class="avatar" aria-hidden="true">LO</span>
@@ -827,6 +927,94 @@
   });
 
   renderRows();
+})();
+</script>
+<script>
+(function () {
+  var KEY = "mockrathon:theme";
+  var OPTIONS = ["light", "dark", "system"];
+  function readPref() {
+    try {
+      var stored = localStorage.getItem(KEY);
+      if (stored === "light" || stored === "dark" || stored === "system") return stored;
+    } catch (error) {}
+    return "light";
+  }
+  function resolve(pref) {
+    if (pref === "dark") return "dark";
+    if (pref === "light") return "light";
+    try {
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    } catch (error) {
+      return "light";
+    }
+  }
+  function apply(pref) {
+    var resolved = resolve(pref);
+    var root = document.documentElement;
+    root.setAttribute("data-theme", resolved);
+    root.setAttribute("data-theme-pref", pref);
+    root.style.colorScheme = resolved;
+  }
+  function render(pref) {
+    OPTIONS.forEach(function (value) {
+      var btn = document.querySelector('[data-theme-option="' + value + '"]');
+      if (!btn) return;
+      var on = value === pref;
+      btn.setAttribute("aria-checked", on ? "true" : "false");
+      btn.tabIndex = on ? 0 : -1;
+    });
+  }
+  function choose(pref, focus) {
+    try { localStorage.setItem(KEY, pref); } catch (error) {}
+    apply(pref);
+    render(pref);
+    if (focus) {
+      var btn = document.querySelector('[data-theme-option="' + pref + '"]');
+      if (btn) btn.focus();
+    }
+  }
+  var group = document.querySelector('.theme-options[role="radiogroup"]');
+  if (!group) return;
+  var pref = document.documentElement.getAttribute("data-theme-pref") || readPref();
+  apply(pref);
+  render(pref);
+  group.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("[data-theme-option]");
+    if (!btn) return;
+    choose(btn.getAttribute("data-theme-option"), false);
+  });
+  group.addEventListener("keydown", function (ev) {
+    var current = document.documentElement.getAttribute("data-theme-pref") || "light";
+    var index = OPTIONS.indexOf(current);
+    if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+      ev.preventDefault();
+      choose(OPTIONS[(index + 1) % OPTIONS.length], true);
+      return;
+    }
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      choose(OPTIONS[(index - 1 + OPTIONS.length) % OPTIONS.length], true);
+      return;
+    }
+    if (ev.key === "Home") {
+      ev.preventDefault();
+      choose("light", true);
+      return;
+    }
+    if (ev.key === "End") {
+      ev.preventDefault();
+      choose("system", true);
+    }
+  });
+  var media = window.matchMedia("(prefers-color-scheme: dark)");
+  var onScheme = function () {
+    if ((document.documentElement.getAttribute("data-theme-pref") || "light") === "system") {
+      apply("system");
+    }
+  };
+  if (typeof media.addEventListener === "function") media.addEventListener("change", onScheme);
+  else media.addListener(onScheme);
 })();
 </script>
 </body>
