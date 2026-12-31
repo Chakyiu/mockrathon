@@ -2,9 +2,9 @@
 
 ## Direction
 
-**Precision Studio.** A crisp architectural light workbench with a deep obsidian code instrument set into it.
+**Precision Studio.** A crisp architectural workbench with a deep obsidian code instrument set into it. Appearance is Light, Dark, or System. A new visit uses the light Precision Studio look.
 
-The chrome around the work is cool, light, and structured across three calm neutral planes: a soft slate canvas for navigation rails, crisp white surfaces for the header, editor, cards, and dialogs, and subtle sunken slate fills for grouped pills and hover states. Code, scripts, request payloads, and response bodies sit in a deep obsidian well with clean syntax highlighting and an integrated dark status footer.
+The light chrome around the work is cool and structured across three calm neutral planes: a soft slate canvas for navigation rails, crisp white surfaces for the header, editor, cards, and dialogs, and subtle sunken slate fills for grouped pills and hover states. Dark keeps that structure with the shipped dark chrome tokens. Code, scripts, request payloads, and response bodies sit in a deep obsidian well with clean syntax highlighting and an integrated dark status footer. The well stays obsidian in both Light and Dark.
 
 Density stays tailored to a daily local developer tool. Controls have clear tactile borders, micro-shadows, consistent 6px–12px radii, and unmistakable active/hover/focus feedback. One cobalt primary action carries the main commitment per view — loud when there are unsaved changes or a creation/send action, and quiet outline when clean.
 
@@ -99,6 +99,78 @@ HTTP methods render as compact, fixed-width (`48px` in lists) monospace badges (
 
 Focus is a `2px solid var(--accent)` outline with `2px` offset (`:focus-visible`) on every interactive control, reinforced on inputs by a subtle focus ring (`0 0 0 3px rgba(37, 88, 217, 0.16)`). Focus styling is never removed.
 
+### Dark chrome tokens
+
+Dark chrome tokens live under `[data-theme="dark"]`. Values below are the shipped hex tokens. Well fill and syntax colors stay the obsidian values above; only `--well-line` changes so the well edge reads against dark chrome.
+
+| Token | Hex | Use |
+|---|---|---|
+| `--canvas` | `#1c2330` | Sidebar rail, endpoint list rail, app backdrop |
+| `--surface` | `#252d3d` | Header, editor workspace, cards, tables, dialogs, active nav |
+| `--subtle` | `#2e3748` | Sunken pills, segmented control tracks, chips, hover surfaces |
+| `--hover` | `#384356` | Active hover on subtle controls |
+| `--ink` | `#e8edf5` | Primary text |
+| `--muted` | `#b0baca` | Secondary text, help text, icons |
+| `--subtle-text` | `#9aa6b8` | Section micro-labels, table column headers |
+| `--line` | `#3a4558` | Hairline dividers, card edges, table row rules |
+| `--line-strong` | `#4a5870` | Input borders, secondary button borders |
+| `--accent` | `#7ba0ff` | Primary button fill, active tab underline, focus ring, selected highlight |
+| `--accent-hover` | `#93b4ff` | Primary button hover |
+| `--accent-soft` | `#243456` | Selected route tint, active pill surface, live-row flash |
+| `--accent-line` | `#4a6bb0` | Selected route border, subtle active outlines |
+| `--on-accent` | `#0b1220` | Text on primary accent fill |
+| `--success` | `#5ee0b0` | Live pill, 2xx status, Matched state, `GET` badge, Active status |
+| `--success-soft` | `#1a3a2e` | Success / live / `GET` / 2xx surface |
+| `--success-line` | `#2f7a5c` | Success / live / `GET` / 2xx border |
+| `--warning` | `#f0c36a` | Unsaved indicator, Paused/Reconnecting banner, Invited status, `PUT` badge, 4xx status |
+| `--warning-soft` | `#3f3218` | Warning / unsaved / `PUT` / 3xx–4xx surface |
+| `--warning-line` | `#8a6a28` | Warning / unsaved / `PUT` / 3xx–4xx border |
+| `--violet` | `#c4a5ff` | `PATCH` badge |
+| `--violet-soft` | `#32284a` | `PATCH` badge surface |
+| `--violet-line` | `#6b549e` | `PATCH` badge border |
+| `--danger` | `#f4a0a6` | Validation errors, save failure banners, Unmatched state, `DELETE` badge, 5xx status |
+| `--danger-soft` | `#3f2228` | Danger / error / `DELETE` / 5xx surface |
+| `--danger-line` | `#8a4450` | Danger / error / `DELETE` / 5xx border |
+| `--neutral-badge` | `#c5cedb` | `HEAD`, `OPTIONS`, disabled `Off` pills, revoked status |
+| `--neutral-badge-line` | `#4a5870` | Neutral badge border |
+| `--well-line` | `#3d4a60` | Well border and internal divider against dark chrome |
+| `--shadow-xs` | `0 1px 2px rgba(0, 0, 0, 0.35)` | Control / active nav item |
+| `--shadow-md` | `0 10px 24px -6px rgba(0, 0, 0, 0.45), 0 2px 6px -1px rgba(0, 0, 0, 0.30)` | Dropdown / popover |
+| `--shadow-lg` | `0 24px 48px -12px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35)` | Dialog |
+
+`--well`, `--well-bar`, `--well-text`, `--well-muted`, `--well-key`, `--well-string`, `--well-number`, `--well-keyword`, `--well-danger`, and `--well-error-bg` keep the Light well values.
+
+### Dark checked contrast pairs (WCAG AA)
+
+| Pair | Values | Ratio | Intent |
+|---|---|---|---|
+| Ink on surface | `#e8edf5` on `#252d3d` | 11.7:1 | Body and headings |
+| Muted on canvas | `#b0baca` on `#1c2330` | 8.0:1 | Secondary text and help |
+| On-accent on accent | `#0b1220` on `#7ba0ff` | 7.4:1 | Primary button |
+| Danger on danger-soft | `#f4a0a6` on `#3f2228` | 7.1:1 | Error banners and badges |
+| Success on success-soft | `#5ee0b0` on `#1a3a2e` | 7.6:1 | Live pill, 2xx, `GET` badge |
+| Warning on warning-soft | `#f0c36a` on `#3f3218` | 7.6:1 | Unsaved, paused, 4xx, `PUT` badge |
+| Well text on well | `#e5eaf4` on `#0f131c` | 15.4:1 | Code foreground |
+| Well muted on well | `#8b97ae` on `#0f131c` | 6.3:1 | Line numbers and footer text |
+
+### Appearance, System mapping, and the Theme picker
+
+Appearance is Light, Dark, or System. The default for a new visit is Light: the current light Precision Studio look, even when this computer prefers Dark. The choice persists in `localStorage` under `mockrathon:theme`.
+
+Boot applies `data-theme`, `data-theme-pref`, and `colorScheme` on the document element before first paint. `data-theme` is the resolved look (`light` or `dark`). `data-theme-pref` is the saved choice (`light`, `dark`, or `system`).
+
+| Preference | Resolved look |
+|---|---|
+| Light | Light chrome |
+| Dark | Dark chrome |
+| System | Follows `prefers-color-scheme`: Dark when this computer prefers Dark, otherwise Light |
+
+The Theme control is a radiogroup labeled Theme with Light, Dark, and System. System has the title Follows this computer. Builder and admin headers place Theme before the account menu. Sign-in and setup show the Theme control on the canvas.
+
+Keyboard on the Theme radiogroup: ArrowRight or ArrowDown moves to the next option, ArrowLeft or ArrowUp moves to the previous option, Home selects Light, and End selects System.
+
+Wells stay obsidian in both themes. Dark only updates chrome tokens and the well edge (`--well-line`).
+
 ## Spacing, shape, and elevation
 
 Base unit is `4px`. Use `4, 8, 12, 16, 20, 24, 32, 48`.
@@ -133,7 +205,7 @@ Depth stays quiet and functional — crisp `1px` borders carry structure, and mi
 - **Dropdown / popover:** `0 10px 24px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06)`
 - **Dialog:** `0 24px 48px -12px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.08)`
 
-Never place a decorative colored left-border strip on cards. Active navigation items elevate cleanly to `--surface` with a hairline border and shadow; selected endpoint rows use `--accent-soft` with a `1px` `--accent-line` outline.
+Never place a decorative colored left-border strip on cards. Active navigation items elevate cleanly to `--surface` with a hairline border and shadow, including in Dark; selected endpoint rows use `--accent-soft` with a `1px` `--accent-line` outline.
 
 ## Motion
 
@@ -161,7 +233,7 @@ All other interactive transitions (button fill, border color, row hover, switch 
 
 ## Editor well
 
-The obsidian well is the focal instrument for response bodies, scripts, and captured traffic payloads.
+The obsidian well is the focal instrument for response bodies, scripts, and captured traffic payloads. It stays obsidian in both Light and Dark.
 
 - Rounded `8px` container with `1px solid var(--well-line)` border
 - Code area: `14px 16px` padding, `JetBrains Mono` at `13px / 1.6`, wrapping off with clean horizontal scroll
@@ -172,4 +244,4 @@ The obsidian well is the focal instrument for response bodies, scripts, and capt
 
 ## Prototype fidelity
 
-`docs/design/prototypes/` contains three self-contained, interactive HTML prototypes (`builder.html`, `inspector.html`, `admin.html`) implementing this visual system with realistic product copy, all primary screens and states, working tabs, dialogs, and responsive layouts. They require no build step, no server, and no external assets. The shipped application (`apps/web`) pairs this exact visual system with Monaco for syntax-highlighted editing (`ux-notes.md`).
+`docs/design/prototypes/` contains three self-contained, interactive HTML prototypes (`builder.html`, `inspector.html`, `admin.html`) implementing this visual system with realistic product copy, all primary screens and states, working tabs, dialogs, responsive layouts, and the Theme control. They require no build step, no server, and no external assets. The shipped application (`apps/web`) pairs this exact visual system with Monaco for syntax-highlighted editing (`ux-notes.md`).

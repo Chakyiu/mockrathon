@@ -9,6 +9,7 @@ The product has three primary syntax-highlighted editor languages: JSON, XML, an
 ### Chrome shared by every editor
 
 - A label outside the Obsidian well names the buffer: “Body”, “Script”, “Raw body”.
+- Wells stay dark in both Light and Dark. Appearance changes chrome, not the obsidian well.
 - The language is an explicit segmented control, not a guess the user has to trust. Changing language confirms if the buffer is non-empty: “Switching to XML clears this body.”
 - Line numbers in a right-aligned tabular gutter, active line highlight, and an integrated dark footer bar inside the well: `Ln 12, Col 4`, **Format** action (for JSON), and either “Valid JSON” (with emerald dot) or the crimson parser message.
 - Font is JetBrains Mono at 13px / 1.6 line height. Tab is two spaces. Soft wrap is off.
@@ -150,6 +151,10 @@ Admin can also trigger **Export** from any workspace row in Admin → Workspaces
 | `/` | Endpoint list | Focus search, unless an input or editor has focus |
 | Esc | Dialog or menu | Close and return focus to the opener |
 | Arrow keys | Tabs, case strip, body formats, inspector list | Move selection |
+| ArrowRight or ArrowDown | Theme radiogroup | Next option: Light, Dark, then System |
+| ArrowLeft or ArrowUp | Theme radiogroup | Previous option |
+| Home | Theme radiogroup | Light |
+| End | Theme radiogroup | System |
 
 Hit targets on stacked narrow layouts are at least 44px. On pointer layouts, primary buttons are 34–36px and list/table rows are 34–40px.
 

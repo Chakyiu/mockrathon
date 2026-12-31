@@ -3,6 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      (function () {
+        var pref = "light";
+        try {
+          var stored = localStorage.getItem("mockrathon:theme");
+          if (stored === "light" || stored === "dark" || stored === "system") {
+            pref = stored;
+          }
+        } catch (error) {}
+        var resolved = pref === "dark" ? "dark" : "light";
+        if (pref === "system") {
+          try {
+            resolved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          } catch (error) {
+            resolved = "light";
+          }
+        }
+        var root = document.documentElement;
+        root.setAttribute("data-theme", resolved);
+        root.setAttribute("data-theme-pref", pref);
+        root.style.colorScheme = resolved;
+      })();
+    </script>
+    <style>
+      html { background: #f5f7fa; }
+      html[data-theme="dark"] { background: #1c2330; }
+    </style>
     <title>Mockrathon</title>
   </head>
   <body>

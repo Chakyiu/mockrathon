@@ -18,7 +18,7 @@ The standalone HTML prototypes use a zero-network system font fallback stack (`S
 - **Platform.** Desktop web, pointer first, responsive down to 1100px (drawer nav + drawer endpoint list) and 760px (stacked editor and inspector detail).
 - **One product, two shells.** The builder is the daily workbench. Admin is a separate shell for people, roles, workspaces, management keys, audit logs, and system settings. Authors without admin permissions do not see Admin in navigation.
 - **Information architecture unchanged.** This visual redesign refreshes color, typography, surfaces, elevation, component craft, and visual density while preserving the existing routes, navigation structure, and product behavior shipped in `apps/web`.
-- **Theme.** Cool architectural light workbench (`--canvas` / `--surface` / cobalt primary accent) paired with a deep obsidian code instrument (`--well`) for code, scripts, and captured payloads. Single theme in Phase 1.
+- **Theme.** Cool architectural workbench (`--canvas` / `--surface` / cobalt primary accent) paired with a deep obsidian code instrument (`--well`) for code, scripts, and captured payloads. Appearance is Light, Dark, or System. Default is Light. The well stays obsidian in both Light and Dark.
 
 ## How the pack maps to the product
 

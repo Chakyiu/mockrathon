@@ -208,5 +208,4 @@ Local single-user installs still use this screen. There is no cloud account and 
 
 - A marketplace, teams beyond the roles above, or billing.
 - OpenAPI **export**. The required direction is OpenAPI import and workspace JSON export.
-- A second visual theme.
 - Editing more than one endpoint at a time. One editor is open. The list is navigation, not a second editor.
